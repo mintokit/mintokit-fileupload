@@ -732,7 +732,8 @@ const LAYER_STYLE = `
       max-width: min(1100px, calc(100vw - 144px)); max-height: calc(100vh - 170px);
       box-shadow: 0 24px 64px rgba(0, 0, 0, .4);
     }
-    [data-fu-lb-img][hidden], [data-fu-lb-pdf][hidden] { display: none; }
+    [data-fu-lb-img][hidden], [data-fu-lb-pdf][hidden], [data-fu-lb-error][hidden] { display: none; }
+    [data-fu-lb-error] { margin: 0; padding: 28px 32px; border-radius: 12px; background: #fff; color: #191f28; font-size: 15px; }
     [data-fu-lb-pdf] {
       display: block; border: 0; border-radius: 12px; background: #fff;
       width: min(1000px, calc(100vw - 144px)); height: calc(100vh - 170px);
@@ -927,7 +928,7 @@ const MESSAGES = {
     attach: '파일첨부', attachShort: '첨부', addFile: '파일 추가', delete: '삭제', deleteFiles: '파일삭제', deleteAll: '전체파일삭제', deleteAllShort: '전체삭제',
     undo: '삭제 취소', retry: '다시 올리기', cancelUpload: '업로드 취소', canceling: '취소하는 중…', close: '닫기', prev: '이전', next: '다음',
     moveUp: '위로', moveDown: '아래로', expand: '크게 보기', collapse: '원래 크기로', resize: '끌어서 높이 조절 (더블클릭: 원래 높이)',
-    download: '다운로드', downloadAll: '전체 다운로드', downloadSelected: '선택한 {n}개 다운로드', preview: '미리보기',
+    download: '다운로드', downloadAll: '전체 다운로드', downloadSelected: '선택한 {n}개 다운로드', preview: '미리보기', previewFailed: '미리보기를 열 수 없습니다. PDF 파일이 아니거나 불러오지 못했습니다.',
     select: '선택', selectAll: '전체 선택', typeHere: '{label} 입력', status: '상태', fileName: '파일명', fileSize: '파일 크기',
     sNew: '신규', sExisting: '기존', sQueued: '대기', sUploading: '진행 {p}%', sDone: '완료', sFailed: '실패', sDeleted: '삭제',
     count: '파일 {n}개', etc: ' 등', required: '필수', requiredN: '필수 {n}개 이상', only: '{list}만', notList: '{list} 불가', perFile: '파일당 {size}',
@@ -952,7 +953,7 @@ const MESSAGES = {
     attach: 'Add files', attachShort: 'Add', addFile: 'Add file', delete: 'Delete', deleteFiles: 'Delete', deleteAll: 'Delete all', deleteAllShort: 'All',
     undo: 'Undo delete', retry: 'Try again', cancelUpload: 'Cancel upload', canceling: 'Canceling…', close: 'Close', prev: 'Previous', next: 'Next',
     moveUp: 'Move up', moveDown: 'Move down', expand: 'Expand', collapse: 'Restore size', resize: 'Drag to resize (double-click to reset)',
-    download: 'Download', downloadAll: 'Download all', downloadSelected: 'Download {n} selected', preview: 'Preview',
+    download: 'Download', downloadAll: 'Download all', downloadSelected: 'Download {n} selected', preview: 'Preview', previewFailed: 'Cannot open the preview. The file is not a valid PDF or could not be loaded.',
     select: 'Select', selectAll: 'Select all', typeHere: 'Enter {label}', status: 'Status', fileName: 'File name', fileSize: 'Size',
     sNew: 'New', sExisting: 'Saved', sQueued: 'Waiting', sUploading: '{p}%', sDone: 'Done', sFailed: 'Failed', sDeleted: 'Deleted',
     count: '{n} {n#file/files}', etc: ', etc.', required: 'Required', requiredN: 'At least {n} required', only: '{list} only', notList: 'No {list}', perFile: '{size} per file',
@@ -977,7 +978,7 @@ const MESSAGES = {
     attach: 'ファイル添付', attachShort: '添付', addFile: 'ファイル追加', delete: '削除', deleteFiles: '削除', deleteAll: 'すべて削除', deleteAllShort: '全削除',
     undo: '削除を取り消す', retry: '再試行', cancelUpload: 'アップロードを中止', canceling: '中止しています…', close: '閉じる', prev: '前へ', next: '次へ',
     moveUp: '上へ', moveDown: '下へ', expand: '拡大表示', collapse: '元のサイズに戻す', resize: 'ドラッグで高さを調整（ダブルクリックで元に戻す）',
-    download: 'ダウンロード', downloadAll: 'すべてダウンロード', downloadSelected: '選択した{n}件をダウンロード', preview: 'プレビュー',
+    download: 'ダウンロード', downloadAll: 'すべてダウンロード', downloadSelected: '選択した{n}件をダウンロード', preview: 'プレビュー', previewFailed: 'プレビューを開けません。PDFファイルではないか、読み込めませんでした。',
     select: '選択', selectAll: 'すべて選択', typeHere: '{label}を入力', status: '状態', fileName: 'ファイル名', fileSize: 'サイズ',
     sNew: '新規', sExisting: '既存', sQueued: '待機', sUploading: '{p}%', sDone: '完了', sFailed: '失敗', sDeleted: '削除',
     count: 'ファイル {n}件', etc: ' など', required: '必須', requiredN: '{n}件以上必須', only: '{list}のみ', notList: '{list}は不可', perFile: '1ファイル{size}まで',
@@ -1002,7 +1003,7 @@ const MESSAGES = {
     attach: '添加文件', attachShort: '添加', addFile: '添加文件', delete: '删除', deleteFiles: '删除', deleteAll: '全部删除', deleteAllShort: '全删',
     undo: '撤销删除', retry: '重试', cancelUpload: '取消上传', canceling: '正在取消…', close: '关闭', prev: '上一个', next: '下一个',
     moveUp: '上移', moveDown: '下移', expand: '放大', collapse: '恢复大小', resize: '拖动调整高度（双击恢复）',
-    download: '下载', downloadAll: '全部下载', downloadSelected: '下载所选的 {n} 个文件', preview: '预览',
+    download: '下载', downloadAll: '全部下载', downloadSelected: '下载所选的 {n} 个文件', preview: '预览', previewFailed: '无法预览。该文件不是有效的 PDF，或加载失败。',
     select: '选择', selectAll: '全选', typeHere: '输入{label}', status: '状态', fileName: '文件名', fileSize: '大小',
     sNew: '新增', sExisting: '已有', sQueued: '等待', sUploading: '{p}%', sDone: '完成', sFailed: '失败', sDeleted: '删除',
     count: '{n} 个文件', etc: ' 等', required: '必填', requiredN: '至少 {n} 个', only: '仅限 {list}', notList: '不支持 {list}', perFile: '单个文件 {size}',
@@ -1035,6 +1036,13 @@ function translate(locale, key, params = {}) {
 
 // 화면에 떠 있는 컴포넌트들 (전체 언어를 바꿀 때 다시 그림)
 const INSTANCES = new Set();
+
+// 확장자를 속이는 이름을 바로잡음
+//   "a.exe." "a.exe " : 윈도우는 끝의 점·공백을 떼고 저장하므로 실제로는 a.exe
+//   글자 방향을 뒤집는 문자 : 실제로는 .scr 인데 화면에는 .pdf 로 끝나는 것처럼 보임
+function cleanName(name) {
+  return String(name ?? '').replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[. ]+$/, '');
+}
 
 function matchAccept(file, acceptList) {
   if (!acceptList || acceptList.length === 0) return true;
@@ -1329,6 +1337,8 @@ export class FileUploadElement extends BaseElement {
     if (code === 'auto') code = this.closest('[lang]')?.getAttribute('lang') || document.documentElement.lang || 'ko';
     return translate(code, key, params);
   }
+  // HTML 안에 넣을 때 (addLocale 로 넣은 문구에 기호가 있어도 안전하게)
+  _h(key, params) { return this._escape(this._t(key, params)); }
   // 고정 문구: data-t(글자) / data-t-title(툴팁+읽어주기) / data-t-aria(읽어주기만)
   _applyLocale() {
     this.shadowRoot.querySelectorAll('[data-t]').forEach((el) => { el.textContent = this._t(el.dataset.t); });
@@ -1595,7 +1605,9 @@ export class FileUploadElement extends BaseElement {
       runningTotal = 0;
     }
 
-    for (const file of incoming) {
+    for (const raw of incoming) {
+      const safeName = cleanName(raw.name) || 'file';
+      const file = safeName === raw.name ? raw : new File([raw], safeName, { type: raw.type, lastModified: raw.lastModified });
       if (remainingSlots <= 0) {
         this._reject(file.name, 'tooMany', { n: this.maxFiles });
         continue;
@@ -1974,8 +1986,18 @@ export class FileUploadElement extends BaseElement {
 
   // 헤더(토큰 등)가 없으면 링크로 바로 받음 — 큰 파일도 메모리에 안 올리고 브라우저가 직접 저장.
   // 헤더가 있으면 링크로는 못 실으니 fetch로 받아서 저장 (파일명은 Content-Disposition에서)
+  // el.headers(인증 토큰)를 붙여도 되는 주소인지: 지금 화면과 같은 서버이거나, 개발자가 속성에 직접 적은 서버만.
+  // 파일별 downloadUrl 이 외부 저장소(S3 등)를 가리키면 토큰 없이 받음
+  _headersFor(url) {
+    const originOf = (u) => { try { return new URL(u, document.baseURI).origin; } catch (_) { return null; } };
+    const trusted = ['action', 'presign-endpoint', 'download-url', 'download-zip-url']
+      .map((a) => this.getAttribute(a)).filter(Boolean).map(originOf);
+    return [window.location.origin, ...trusted].includes(originOf(url)) ? { ...this.headers } : {};
+  }
+
   async _saveUrl(url, fallbackName) {
-    if (!Object.keys(this.headers || {}).length) {
+    const headers = this._headersFor(url);
+    if (!Object.keys(headers).length) {
       const a = document.createElement('a');
       a.href = url;
       a.download = '';
@@ -1985,10 +2007,10 @@ export class FileUploadElement extends BaseElement {
       a.remove();
       return;
     }
-    const res = await fetch(url, { headers: this.headers });
+    const res = await fetch(url, { headers });
     if (!res.ok) throw this._httpError(res.status, 'download');
     if (res.redirected && /text\/html/.test(res.headers.get('Content-Type') || '')) throw this._loginPageError('download');
-    this._saveBlob(await res.blob(), filenameFromDisposition(res.headers.get('Content-Disposition')) || fallbackName);
+    this._saveBlob(await res.blob(), cleanName(filenameFromDisposition(res.headers.get('Content-Disposition'))) || fallbackName);
   }
 
   _saveBlob(blob, name) {
@@ -2080,7 +2102,7 @@ export class FileUploadElement extends BaseElement {
   _activeFiles() { return this._files.filter((f) => f.status !== 'removed'); }
   _newFiles() { return this._files.filter((f) => f.status === 'pending' || f.status === 'uploading' || f.status === 'error'); }
   _sumSize(list) { return list.reduce((sum, f) => sum + this._itemSize(f), 0); }
-  _itemName(item) { return item.file ? item.file.name : (item.name || ''); }
+  _itemName(item) { return item.file ? item.file.name : cleanName(item.name); }
   _itemSize(item) { return item.file ? item.file.size : (item.size || 0); }
 
   /**
@@ -2359,9 +2381,10 @@ export class FileUploadElement extends BaseElement {
     if (!action) throw new Error('mode=multipart 에는 action 속성이 필요합니다.');
     const method = this.getAttribute('method') || 'POST';
     const formData = new FormData();
-    formData.append(this.fieldName, item.file, item.file.name);
-    // 그룹아이디가 있으면 같이 보냄 — 서버는 이 값으로 기존 그룹에 붙이거나, 없으면 새로 발급해 응답에 담아 돌려줌
+    // 그룹아이디가 있으면 같이 보냄 — 서버는 이 값으로 기존 그룹에 붙이거나, 없으면 새로 발급해 응답에 담아 돌려줌.
+    // 파일보다 앞에 두어야 서버가 파일을 받기 전에 권한을 확인할 수 있음
     Object.entries(this._extraFields(item)).forEach(([k, v]) => formData.append(k, v));
+    formData.append(this.fieldName, item.file, item.file.name);
     return this._xhrUpload(action, method, formData, this.headers || {}, onProgress, signal)
       .then((res) => this._checkResponse(res, 'upload'));
   }
@@ -2434,7 +2457,7 @@ export class FileUploadElement extends BaseElement {
         <div class="rejected-item">
           ${ICONS.alert}
           <span>${this._escape(r.name)} — ${this._escape(this._t(r.code, r.params))}</span>
-          <button data-dismiss="${r.id}" type="button" aria-label="${this._t('close')}">${ICONS.close}</button>
+          <button data-dismiss="${r.id}" type="button" aria-label="${this._h('close')}">${ICONS.close}</button>
         </div>
       `)
       .join('');
@@ -2515,10 +2538,10 @@ export class FileUploadElement extends BaseElement {
   _retryBtn(item) {
     const name = this._escape(this._itemName(item));
     if (item.status === 'error' && !this.readonly) {
-      return `<button class="retry-btn" type="button" data-retry="${item.id}" title="${this._t('retry')}" aria-label="${name} ${this._t('retry')}">${ICONS.retry}</button>`;
+      return `<button class="retry-btn" type="button" data-retry="${item.id}" title="${this._h('retry')}" aria-label="${name} ${this._h('retry')}">${ICONS.retry}</button>`;
     }
     if (item.status === 'uploading' || (item.status === 'pending' && this._queued.has(item.id))) {
-      return `<button class="cancel-btn" type="button" data-cancel="${item.id}" title="${this._t('cancelUpload')}" aria-label="${name} ${this._t('cancelUpload')}">${ICONS.close}</button>`;
+      return `<button class="cancel-btn" type="button" data-cancel="${item.id}" title="${this._h('cancelUpload')}" aria-label="${name} ${this._h('cancelUpload')}">${ICONS.close}</button>`;
     }
     return '';
   }
@@ -2533,7 +2556,7 @@ export class FileUploadElement extends BaseElement {
     const ro = this.readonly;
     const canAddMore = !ro && this.multiple && (!this.maxFiles || this.totalRowSize < this.maxFiles);
     const addTile = hasFiles && canAddMore
-      ? `<button class="add-tile" type="button" data-add-tile><span class="add-tile-icon">${ICONS.plus}</span>${this._t('addFile')}</button>`
+      ? `<button class="add-tile" type="button" data-add-tile><span class="add-tile-icon">${ICONS.plus}</span>${this._h('addFile')}</button>`
       : '';
 
     // 파일 하나하나를 아이콘 타일로: 왼쪽→오른쪽으로 쌓이다가 폭이 차면 자동 줄바꿈
@@ -2544,10 +2567,10 @@ export class FileUploadElement extends BaseElement {
         const removed = item.status === 'removed';
         const dl = dlOn && this._canDownload(item);
         const actionBtn = ro ? '' : removed
-          ? `<button class="file-tile-remove undo" data-undo="${item.id}" type="button" aria-label="${this._escape(name)} ${this._t('undo')}" title="${this._t('undo')}">${ICONS.undo}</button>`
-          : `<button class="file-tile-remove" data-remove="${item.id}" type="button" aria-label="${this._escape(name)} ${this._t('delete')}" title="${this._t('delete')}">${ICONS.close}</button>`;
+          ? `<button class="file-tile-remove undo" data-undo="${item.id}" type="button" aria-label="${this._escape(name)} ${this._h('undo')}" title="${this._h('undo')}">${ICONS.undo}</button>`
+          : `<button class="file-tile-remove" data-remove="${item.id}" type="button" aria-label="${this._escape(name)} ${this._h('delete')}" title="${this._h('delete')}">${ICONS.close}</button>`;
         const dlBtn = dl
-          ? `<button class="file-tile-download" data-download="${item.id}" type="button" aria-label="${this._escape(name)} ${this._t('download')}" title="${this._t('download')}">${ICONS.download}</button>`
+          ? `<button class="file-tile-download" data-download="${item.id}" type="button" aria-label="${this._escape(name)} ${this._h('download')}" title="${this._h('download')}">${ICONS.download}</button>`
           : '';
         return `
           <div class="file-tile ${removed ? 'removed' : ''} ${item.status === 'error' ? 'error' : ''}" data-id="${item.id}" title="${this._escape(item.error ? `${name} — ${item.error}` : name)}">
@@ -2650,7 +2673,7 @@ export class FileUploadElement extends BaseElement {
   }
 
   _renderGridHeader() {
-    this.$gridLabel.innerHTML = `${this._escape(this.label)}${this.hasAttribute('required') && !this.readonly ? `<span class="req" aria-label="${this._t('required')}">*</span>` : ''}`;
+    this.$gridLabel.innerHTML = `${this._escape(this.label)}${this.hasAttribute('required') && !this.readonly ? `<span class="req" aria-label="${this._h('required')}">*</span>` : ''}`;
     this._renderFooter(this.$gridLimits, this.$gridSummary);
 
     const toolbar = this.$gridRoot.querySelector('.grid-toolbar');
@@ -2694,8 +2717,8 @@ export class FileUploadElement extends BaseElement {
         const removed = item.status === 'removed';
         const dl = dlOn && this._canDownload(item);
         const checkboxOrUndo = removed
-          ? ro ? '' : `<button class="grid-undo-btn" type="button" data-undo="${item.id}" title="${this._t('undo')}" aria-label="${this._escape(name)} ${this._t('undo')}">${ICONS.undo}</button>`
-          : `<input type="checkbox" data-row-check="${item.id}" ${selected ? 'checked' : ''} aria-label="${this._escape(name)} ${this._t('select')}" />`;
+          ? ro ? '' : `<button class="grid-undo-btn" type="button" data-undo="${item.id}" title="${this._h('undo')}" aria-label="${this._escape(name)} ${this._h('undo')}">${ICONS.undo}</button>`
+          : `<input type="checkbox" data-row-check="${item.id}" ${selected ? 'checked' : ''} aria-label="${this._escape(name)} ${this._h('select')}" />`;
         return `
           <tr data-row="${item.id}" class="${selected ? 'selected' : ''} ${removed ? 'removed' : ''}">
             <td class="c-no">${idx + 1}</td>
@@ -2742,7 +2765,7 @@ export class FileUploadElement extends BaseElement {
   _fileVisual(item, thumbClass, iconClass) {
     const t = fileTypeOf(this._itemName(item));
     if (item.previewUrl && item.previewKind === 'pdf') {
-      return `<span class="${iconClass} pdf-preview" data-css="--tone:${t.tone}" data-preview-id="${item.id}" role="button" tabindex="0" title="${this._t('preview')}" aria-label="${this._escape(this._itemName(item))} ${this._t('preview')}">${ICONS[t.icon]}</span>`;
+      return `<span class="${iconClass} pdf-preview" data-css="--tone:${t.tone}" data-preview-id="${item.id}" role="button" tabindex="0" title="${this._h('preview')}" aria-label="${this._escape(this._itemName(item))} ${this._h('preview')}">${ICONS[t.icon]}</span>`;
     }
     if (item.previewUrl) return `<img class="${thumbClass}" src="${this._escape(item.previewUrl)}" alt="" data-preview-id="${item.id}" />`;
     return `<span class="${iconClass}" data-css="--tone:${t.tone}">${ICONS[t.icon]}</span>`;
@@ -2751,13 +2774,13 @@ export class FileUploadElement extends BaseElement {
   _statusBadge(item) {
     switch (item.status) {
       case 'pending': return this._queued.has(item.id)
-        ? `<span class="status-pill queued">${this._t('sQueued')}</span>`
-        : `<span class="status-pill added">${this._t('sNew')}</span>`;
-      case 'existing': return `<span class="status-pill existing">${this._t('sExisting')}</span>`;
-      case 'uploading': return `<span class="status-pill uploading">${this._t('sUploading', { p: item.progress })}</span>`;
-      case 'success': return `<span class="status-pill success">${this._t('sDone')}</span>`;
-      case 'error': return `<span class="status-pill error">${this._t('sFailed')}</span>`;
-      case 'removed': return `<span class="status-pill removed">${this._t('sDeleted')}</span>`;
+        ? `<span class="status-pill queued">${this._h('sQueued')}</span>`
+        : `<span class="status-pill added">${this._h('sNew')}</span>`;
+      case 'existing': return `<span class="status-pill existing">${this._h('sExisting')}</span>`;
+      case 'uploading': return `<span class="status-pill uploading">${this._h('sUploading', { p: item.progress })}</span>`;
+      case 'success': return `<span class="status-pill success">${this._h('sDone')}</span>`;
+      case 'error': return `<span class="status-pill error">${this._h('sFailed')}</span>`;
+      case 'removed': return `<span class="status-pill removed">${this._h('sDeleted')}</span>`;
       default: return '';
     }
   }
@@ -2937,13 +2960,14 @@ export class FileUploadElement extends BaseElement {
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.innerHTML = `
-      <button type="button" data-fu-lb-close aria-label="${this._t('close')}">${ICONS.close}</button>
+      <button type="button" data-fu-lb-close aria-label="${this._h('close')}">${ICONS.close}</button>
       ${multi ? `
-        <button type="button" data-fu-lb-nav="-1" aria-label="${this._t('prev')}">${ICONS.chevronLeft}</button>
-        <button type="button" data-fu-lb-nav="1" aria-label="${this._t('next')}">${ICONS.chevronRight}</button>` : ''}
+        <button type="button" data-fu-lb-nav="-1" aria-label="${this._h('prev')}">${ICONS.chevronLeft}</button>
+        <button type="button" data-fu-lb-nav="1" aria-label="${this._h('next')}">${ICONS.chevronRight}</button>` : ''}
       <figure data-fu-lb-figure>
         <img data-fu-lb-img alt="" />
-        <iframe data-fu-lb-pdf title="${this._t('preview')}" hidden></iframe>
+        <iframe data-fu-lb-pdf title="${this._h('preview')}" hidden></iframe>
+        <p data-fu-lb-error hidden>${this._h('previewFailed')}</p>
         <figcaption data-fu-lb-caption><span data-fu-lb-name></span><span data-fu-lb-meta></span></figcaption>
       </figure>
     `;
@@ -2955,8 +2979,20 @@ export class FileUploadElement extends BaseElement {
       const isPdfItem = it.previewKind === 'pdf';
       img.hidden = isPdfItem;
       pdf.hidden = !isPdfItem;
-      if (isPdfItem) { pdf.src = it.previewUrl; img.removeAttribute('src'); }
-      else { img.src = it.previewUrl; pdf.removeAttribute('src'); }
+      box.querySelector('[data-fu-lb-error]').hidden = true;
+      this._dropPdf();
+      pdf.removeAttribute('src');
+      if (isPdfItem) {
+        img.removeAttribute('src');
+        this._loadPdf(it).then((src) => {
+          const own = src && src !== it.previewUrl; // 새로 만든 주소면 다 쓴 뒤 정리
+          if (images[idx] !== it || this._lightboxEl !== box) { if (own) URL.revokeObjectURL(src); return; } // 그 사이 닫았거나 다른 파일로 넘김
+          if (own) this._pdfUrl = src;
+          pdf.hidden = !src;
+          box.querySelector('[data-fu-lb-error]').hidden = !!src;
+          if (src) pdf.src = src;
+        });
+      } else img.src = it.previewUrl;
       box.querySelector('[data-fu-lb-name]').textContent = this._itemName(it);
       box.querySelector('[data-fu-lb-meta]').textContent =
         `${formatBytes(this._itemSize(it))}${multi ? ` · ${idx + 1} / ${images.length}` : ''}`;
@@ -2975,13 +3011,38 @@ export class FileUploadElement extends BaseElement {
     };
     document.addEventListener('keydown', this._lbKeydown);
 
+    this._lightboxEl = box;
     show();
     this._openLayer(box);
-    this._lightboxEl = box;
     box.querySelector('[data-fu-lb-close]').focus();
   }
 
+  // 이름만 .pdf 이고 내용은 HTML 인 파일을 그대로 열면 그 안의 스크립트가 우리 화면 권한으로 실행됨.
+  // 내용을 받아 진짜 PDF 인지 보고, 항상 PDF 로만 열리게 형식을 고정함
+  async _loadPdf(item) {
+    try {
+      let blob = item.file;
+      if (!blob) {
+        const res = await fetch(item.previewUrl, { headers: this._headersFor(item.previewUrl) });
+        if (!res.ok) return null;
+        blob = await res.blob();
+      }
+      const head = await blob.slice(0, 1024).text();
+      if (!head.includes('%PDF-')) return null;
+      return URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+    } catch (_) {
+      // 외부 저장소가 읽기를 허용하지 않은 경우(CORS). 다른 사이트의 화면은 우리 화면을 건드릴 수 없으므로 그대로 열어도 됨
+      const { protocol, origin } = new URL(item.previewUrl, document.baseURI);
+      return /^https?:$/.test(protocol) && origin !== window.location.origin ? item.previewUrl : null;
+    }
+  }
+  _dropPdf() {
+    if (this._pdfUrl) URL.revokeObjectURL(this._pdfUrl);
+    this._pdfUrl = null;
+  }
+
   _closeLightbox() {
+    this._dropPdf();
     if (this._lbKeydown) {
       document.removeEventListener('keydown', this._lbKeydown);
       this._lbKeydown = null;
@@ -3008,10 +3069,10 @@ export class FileUploadElement extends BaseElement {
         <div data-fu-modal-sub>${this._escape(this._t('pleaseWait'))}</div>
         <div data-fu-modal-row>
           <span data-fu-modal-pct data-css="color:${accent}">0%</span>
-          <span data-fu-modal-count>${this._t('progress', { done: 0, total })}</span>
+          <span data-fu-modal-count>${this._h('progress', { done: 0, total })}</span>
         </div>
         <div data-fu-modal-track><div data-fu-modal-fill data-css="width:0%;background:${accent}"></div></div>
-        <button type="button" data-fu-modal-cancel>${this._t('cancelUpload')}</button>
+        <button type="button" data-fu-modal-cancel>${this._h('cancelUpload')}</button>
       </div>
     `;
     const cancelBtn = backdrop.querySelector('[data-fu-modal-cancel]');

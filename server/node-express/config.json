@@ -1,4 +1,5 @@
 {
   "uploadDir": "./uploads",
-  "blockedExt": "exe,bat,cmd,com,msi,sh,ps1,vbs,js,jar,jsp,jspx,php,asp,aspx,html,htm,svg"
+  "blockedExt": "exe,bat,cmd,com,msi,msp,scr,pif,cpl,hta,lnk,url,reg,dll,sh,ps1,psm1,vbs,vbe,js,jse,mjs,wsf,wsh,jar,apk,app,dmg,iso,jsp,jspx,jspf,war,php,php3,php4,php5,php7,phtml,phar,asp,aspx,ashx,asmx,cer,cgi,pl,py,html,htm,xhtml,shtml,mht,mhtml,svg,xml,xsl,htaccess",
+  "allowedExt": ""
 }

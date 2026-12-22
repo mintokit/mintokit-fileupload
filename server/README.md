@@ -6,7 +6,7 @@
 **목차**
 
 - 구성과 실행
-- 설정 — 1. 파일 저장 위치 · 2. 업로드 금지 확장자
+- 설정 — 1. 파일 저장 위치 · 2. 업로드 금지 확장자 · 3. 허용 확장자
 - API 규격
 - 화면 연결
 - 서버에서 꼭 할 것
@@ -36,6 +36,14 @@ cd node-express
 npm install
 node server.js
 ```
+
+**처음 실행하면 모든 요청이 `403`입니다.** 권한 확인(`checkAccess` / `check_access`)을 넣기 전에는 아무나 파일을 받거나 지울 수 있어서, 일부러 막아 두었습니다.
+권한 확인을 넣기 전에 동작만 보려면 아래처럼 켭니다. **운영에서는 절대 켜지 마세요.**
+
+| | 시험 모드 켜기 |
+|---|---|
+| Spring | `app.demo-no-auth: true` |
+| Python · Node | 환경변수 `DEMO_NO_AUTH=1` (PowerShell: `$env:DEMO_NO_AUTH=1`) |
 
 ## 설정
 
@@ -92,8 +100,8 @@ UPLOAD_DIR=/data/uploads node server.js        # Node
 
 ### 2. 업로드 금지 확장자
 
-기본값: 실행 파일·서버 스크립트 목록
-(`exe bat cmd com msi sh ps1 vbs js jar jsp jspx php asp aspx html htm svg`)
+기본값: 실행 파일·서버 스크립트·브라우저가 실행하는 문서 (`exe` `bat` `hta` `lnk` `js` `jsp` `php` `phtml` `html` `svg` `xml` 등).
+전체 목록은 `config.json`(Spring은 `FileController.java`)에 있습니다.
 
 콤마로 구분하고, 앞의 점(`.exe`)·대소문자·공백은 상관없습니다. 설정하면 기본값을 **대체**합니다(합치지 않음).
 
@@ -135,6 +143,16 @@ BLOCKED_EXT=exe,bat,sh,jsp,php uvicorn main:app      # Python
 BLOCKED_EXT=exe,bat,sh,jsp,php node server.js        # Node
 ```
 
+### 3. 허용 확장자 (권장)
+
+금지 목록은 새로운 위험 확장자가 나오면 빠질 수 있습니다. 받을 형식이 정해져 있으면 **이것만 허용**하는 편이 안전합니다.
+비워 두면(기본값) 금지 목록만 적용합니다. 둘 다 적으면 허용 목록에 있고 금지 목록에 없는 것만 받습니다.
+
+| | 설정 |
+|---|---|
+| Spring | `app.allowed-ext: pdf,hwp,hwpx,xlsx,docx,png,jpg` |
+| Python · Node | `config.json`의 `"allowedExt": "pdf,hwp,hwpx,xlsx,docx,png,jpg"` 또는 환경변수 `ALLOWED_EXT` |
+
 ### 참고
 
 - Python · Node의 설정 파일 경로를 바꾸려면 `CONFIG_FILE=/etc/myapp/config.json`처럼 지정합니다.
@@ -154,7 +172,8 @@ BLOCKED_EXT=exe,bat,sh,jsp,php node server.js        # Node
 
 - `groupId`가 없으면 서버가 새로 만들어 응답에 넣습니다. 컴포넌트는 그 값을 받아 다음 파일부터 같은 그룹으로 보냅니다.
 - 응답 필드 이름이 다르면(예: `fileSn`, `atchFileId`) 서버를 고치지 말고 화면에서 `responseIdMapper`로 맞추면 됩니다.
-- 오류는 `400`(빈 파일·용량 초과·금지 확장자), `404`(없는 파일)로 내려갑니다.
+- ZIP과 순서 저장은 한 번에 100개까지입니다. 같은 ID를 여러 번 보내면 한 번만 처리합니다.
+- 오류는 `400`(빈 파일·용량 초과·금지 확장자·내용과 확장자가 다름·개수 초과), `404`(없는 파일)로 내려갑니다.
 - 로그인 만료는 `401`, 권한 없음은 `403`으로 내려 주세요. 화면이 `auth-error` 이벤트로 받아 재로그인 안내를 할 수 있습니다.
 - 문서종류는 50자, 설명은 200자까지 저장합니다(넘으면 자름).
 
@@ -207,12 +226,13 @@ BLOCKED_EXT=exe,bat,sh,jsp,php node server.js        # Node
 위 API 표의 `DELETE` · `PATCH` · `PUT order`는 글 저장과 상관없이 바로 처리해야 하는 화면에서 쓰는 개별 API입니다.
 
 토큰 인증(`Authorization` 헤더)을 쓰면 `el.headers = { Authorization: 'Bearer …' }`만 넣으면 됩니다.
-업로드와 다운로드 모두 이 헤더를 붙여 요청합니다. 세션 쿠키 방식이면 따로 할 일이 없습니다.
+업로드와 다운로드 모두 이 헤더를 붙여 요청합니다. 단, 다운로드 주소가 다른 서버(S3 등)면 토큰이 새지 않게 헤더를 빼고 요청합니다.
+다른 서버에도 보내야 하면 그 서버 주소를 `download-url` 속성에 적으세요. 세션 쿠키 방식이면 따로 할 일이 없습니다.
 
 ## 서버에서 꼭 할 것
 
 화면의 `accept`·`exclude`·`max-size`는 사용 편의일 뿐이고, 요청을 직접 만들면 얼마든지 우회됩니다.
-예제 세 개는 1~4번을 이미 처리하고 있고, 5번은 비어 있어 직접 넣어야 합니다.
+예제 세 개는 1~4번과 6~7번을 이미 처리하고 있고, **5번은 직접 넣어야 합니다**(넣기 전에는 모두 `403`).
 
 | | 항목 | 예제 | 내용 |
 |---|---|---|---|
@@ -220,9 +240,16 @@ BLOCKED_EXT=exe,bat,sh,jsp,php node server.js        # Node
 | 2 | 저장 파일명은 UUID | 처리됨 | 사용자가 보낸 파일명은 표시용으로만 씀. 경로 조작(`../`) 차단 |
 | 3 | 웹 루트 밖에 저장 | 설정 | 업로드 폴더가 정적 파일로 바로 열리지 않게. **설정 → 1**에서 위치 지정 |
 | 4 | 다운로드는 `attachment` | 처리됨 | 브라우저가 HTML/SVG를 그 자리에서 실행하지 않게. 한글 파일명은 `filename*=UTF-8''…` |
-| 5 | **권한 확인** | **비어 있음** | 업로드·목록·다운로드·ZIP·삭제에서 "이 사용자가 이 그룹(게시글)에 접근할 수 있는지" 확인. 코드의 `checkAccess` / `check_access` 자리 |
+| 5 | **권한 확인** | **직접 넣기** | 업로드·목록·다운로드·ZIP·삭제에서 "이 사용자가 이 그룹(게시글)에 접근할 수 있는지" 확인. 코드의 `checkAccess` / `check_access` 자리 |
+| 6 | 파일명 정리 | 처리됨 | `a.exe.`(윈도우에서는 `a.exe`), 글자 방향을 뒤집어 확장자를 속이는 이름, `..\`가 든 이름을 정리 |
+| 7 | 내용 확인 | 처리됨 | `pdf` `png` `jpg` `gif` `zip` `docx` `xlsx` `pptx` `hwpx`는 파일 앞부분이 확장자와 맞는지 확인. 바이러스 검사는 아니므로 필요하면 백신을 따로 연결 |
 
 5번이 가장 흔한 사고입니다. 파일 ID만 바꿔서 남의 파일을 받거나 지울 수 있게 됩니다.
+
+**상황에 따라 더 할 것**
+- **PDF·이미지 미리보기 주소**(`url`)를 만들 때: `Content-Type`은 서버가 확장자를 보고 정하고(`application/pdf`, `image/png` 등), 업로드한 사람이 보낸 값을 그대로 쓰지 마세요. `X-Content-Type-Options: nosniff`도 붙입니다.
+- **세션 쿠키로 로그인하는 서버**: 업로드·삭제 API에 CSRF 방어를 켜 두세요. Spring Security면 `el.headers = { 'X-CSRF-TOKEN': 토큰 }`으로 보냅니다.
+- **업로드 횟수 제한**: 한 사람이 디스크를 채우지 못하게 사용자별 용량이나 횟수를 제한하세요.
 
 ## 테이블 예시
 
@@ -285,5 +312,5 @@ API 필드 이름을 컬럼에 맞추고 싶으면 서버를 고치지 말고 �
 ## 실제로 쓰기 전에 바꿀 것
 
 1. **파일 정보 저장**: 세 예제 모두 파일 정보를 메모리(`FILES`)에 둡니다. 서버를 재시작하면 목록이 사라지니 위 **테이블 예시**로 바꾸세요. 코드에 `TODO: DB`로 표시돼 있습니다.
-2. **권한 확인**: 위 5번.
+2. **권한 확인**: 위 5번. 넣은 뒤 시험 모드(`demo-no-auth` / `DEMO_NO_AUTH`)가 꺼져 있는지 확인하세요.
 3. **용량 제한**: 파일당 20MB로 코드에 들어 있습니다(`MAX_SIZE`). Spring은 `spring.servlet.multipart.max-file-size`도 같이 맞추세요.

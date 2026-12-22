@@ -50,13 +50,15 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  *   spring.servlet.multipart.max-file-size: 20MB
  *   spring.servlet.multipart.max-request-size: 20MB
  *   app.upload-dir: /data/uploads        # 웹 루트 밖
+ *   app.allowed-ext: pdf,hwp,xlsx,png    # 이것만 허용 (권장). 비우면 금지 목록만 적용
+ *   app.demo-no-auth: true               # 권한 확인 없이 시험해 볼 때만. 운영에서는 절대 켜지 말 것
  *   app.blocked-ext: exe,bat,sh,jsp,php  # 업로드 금지 확장자 (콤마 구분, 점은 있어도 없어도 됨). 없으면 기본값
  *
  *   application.properties 라면
  *   app.blocked-ext=exe,bat,sh,jsp,php
  *
  * 파일 정보는 메모리(FILES)에 둡니다. 실제로는 DB 테이블 + Mapper/Repository 로 바꾸세요.
- * 권한 확인(이 사용자가 이 그룹의 파일을 볼 수 있는지)은 checkAccess() 자리에 넣으세요.
+ * ★ 권한 확인은 checkAccess() 에 직접 넣어야 합니다. 넣기 전에는 모든 요청을 403 으로 거부합니다.
  */
 @RestController
 @RequestMapping("/api/files")
@@ -65,18 +67,31 @@ public class FileController {
     private static final long MAX_SIZE = 20L * 1024 * 1024;
     // app.blocked-ext 가 없을 때 쓰는 기본값
     private static final String DEFAULT_BLOCKED_EXT =
-            "exe,bat,cmd,com,msi,sh,ps1,vbs,js,jar,jsp,jspx,php,asp,aspx,html,htm,svg";
+            "exe,bat,cmd,com,msi,msp,scr,pif,cpl,hta,lnk,url,reg,dll,sh,ps1,psm1,vbs,vbe,js,jse,mjs,wsf,wsh,jar,apk,app,dmg,iso,jsp,jspx,jspf,war,php,php3,php4,php5,php7,phtml,phar,asp,aspx,ashx,asmx,cer,cgi,pl,py,html,htm,xhtml,shtml,mht,mhtml,svg,xml,xsl,htaccess";
+
+    private static final int MAX_IDS = 100; // 한 번에 받을 수 있는 파일 수 (ZIP·순서 저장)
 
     private final Path uploadDir;
     private final Set<String> blockedExt;
+    private final Set<String> allowedExt;
+    private final boolean demoNoAuth;
     private final Map<String, FileMeta> FILES = new ConcurrentHashMap<>(); // TODO: DB
 
     public FileController(@Value("${app.upload-dir:./uploads}") String dir,
-                          @Value("${app.blocked-ext:" + DEFAULT_BLOCKED_EXT + "}") String blockedExt) throws IOException {
+                          @Value("${app.blocked-ext:" + DEFAULT_BLOCKED_EXT + "}") String blockedExt,
+                          @Value("${app.allowed-ext:}") String allowedExt,
+                          @Value("${app.demo-no-auth:false}") boolean demoNoAuth) throws IOException {
         this.uploadDir = Paths.get(dir).toAbsolutePath().normalize();
         Files.createDirectories(this.uploadDir);
-        // "exe, .BAT ,sh" 처럼 적어도 되게: 공백·점 제거, 소문자
-        this.blockedExt = Arrays.stream(blockedExt.split(","))
+        this.blockedExt = parseExt(blockedExt);
+        this.allowedExt = parseExt(allowedExt);
+        this.demoNoAuth = demoNoAuth;
+        if (demoNoAuth) System.err.println("[file-upload] 경고: app.demo-no-auth=true — 누구나 모든 파일을 받고 지울 수 있습니다. 시험용으로만 쓰세요.");
+    }
+
+    /** "exe, .BAT ,sh" 처럼 적어도 되게: 공백·점 제거, 소문자 */
+    private static Set<String> parseExt(String list) {
+        return Arrays.stream(list.split(","))
                 .map(s -> s.trim().replaceFirst("^\\.", "").toLowerCase(Locale.ROOT))
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toSet());
@@ -106,14 +121,18 @@ public class FileController {
                                       @RequestParam(value = "category", required = false) String category,
                                       @RequestParam(value = "description", required = false) String description,
                                       @RequestParam(value = "sortOrder", required = false) Integer sortOrder) throws IOException {
-        String name = Paths.get(file.getOriginalFilename() == null ? "file" : file.getOriginalFilename())
-                .getFileName().toString(); // 경로가 섞여 와도 파일명만
+        String gid = clip(groupId, 64);
+        checkAccess(gid.isEmpty() ? null : gid); // 남의 그룹에 파일을 끼워 넣지 못하게 저장하기 전에 확인
+
+        String name = cleanName(file.getOriginalFilename());
         if (file.isEmpty()) throw bad("빈 파일입니다.");
         if (file.getSize() > MAX_SIZE) throw bad("파일 용량이 너무 큽니다.");
-        if (blockedExt.contains(ext(name))) throw bad("업로드할 수 없는 파일 형식입니다.");
+        if (blockedExt.contains(ext(name)) || (!allowedExt.isEmpty() && !allowedExt.contains(ext(name)))) throw bad("업로드할 수 없는 파일 형식입니다.");
+        try (InputStream in = file.getInputStream()) {
+            if (!contentMatches(ext(name), in.readNBytes(1024))) throw bad("파일 내용이 확장자와 다릅니다.");
+        }
 
-        String gid = (groupId == null || groupId.isBlank()) ? UUID.randomUUID().toString() : groupId;
-        // TODO: 기존 groupId면 현재 사용자가 그 그룹에 파일을 붙일 권한이 있는지 확인
+        if (gid.isEmpty()) gid = UUID.randomUUID().toString();
         String id = UUID.randomUUID().toString();
         String stored = UUID.randomUUID().toString(); // 디스크엔 사용자 파일명을 쓰지 않음
         try (InputStream in = file.getInputStream()) {
@@ -140,7 +159,7 @@ public class FileController {
     /** 순서 저장: { "ids": [13, 12, ...] } 순서대로 1, 2, 3 … (화면의 getOrder()) */
     @PutMapping("/order")
     public ResponseEntity<Void> saveOrder(@RequestBody Map<String, List<String>> body) {
-        List<String> ids = body.getOrDefault("ids", List.of());
+        List<String> ids = limitIds(body.getOrDefault("ids", List.of()));
         for (int i = 0; i < ids.size(); i++) {
             FileMeta f = find(ids.get(i));
             checkAccess(f.groupId());
@@ -166,6 +185,7 @@ public class FileController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, attachment(f.name()))
                 .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .contentLength(f.size())
                 .body(new PathResource(uploadDir.resolve(f.storedName())));
@@ -174,7 +194,7 @@ public class FileController {
     /** 여러 개를 ZIP 하나로 (메모리에 다 올리지 않고 바로 흘려보냄) */
     @GetMapping("/zip")
     public ResponseEntity<StreamingResponseBody> zip(@RequestParam("ids") List<String> ids) {
-        List<FileMeta> list = ids.stream().map(this::find).toList();
+        List<FileMeta> list = limitIds(ids).stream().map(this::find).toList();
         list.forEach(f -> checkAccess(f.groupId()));
 
         StreamingResponseBody body = out -> {
@@ -189,6 +209,7 @@ public class FileController {
         };
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, attachment("첨부파일.zip"))
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
                 .contentType(MediaType.parseMediaType("application/zip"))
                 .body(body);
     }
@@ -208,8 +229,50 @@ public class FileController {
 
     // ---- 내부 ----
 
+    /**
+     * ★ 여기를 채우세요. 통과시키려면 그냥 return, 막으려면 403.
+     *   groupId == null  새 글의 첫 업로드 → 로그인했는지만 확인
+     *   groupId 있음     로그인 사용자가 이 그룹(게시글·문서)을 볼 수 있는지 확인
+     *                    (방금 발급되어 아직 글이 없는 그룹은 발급받은 본인만 통과)
+     */
     private void checkAccess(String groupId) {
-        // TODO: 로그인 사용자가 이 groupId(게시글·문서)를 볼 수 있는지 확인하고, 아니면 403
+        if (demoNoAuth) return;
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "checkAccess() 에 권한 확인을 넣어 주세요.");
+    }
+
+    /** 같은 파일을 수백 번 넣어 서버에 부하를 주지 못하게 중복을 빼고 개수를 제한 */
+    private static List<String> limitIds(List<String> ids) {
+        List<String> unique = ids.stream().distinct().toList();
+        if (unique.isEmpty() || unique.size() > MAX_IDS) throw bad("파일은 한 번에 1~" + MAX_IDS + "개까지 처리할 수 있습니다.");
+        return unique;
+    }
+
+    /**
+     * 사용자가 보낸 파일명 정리.
+     * 경로(/ 와 \\ 둘 다: ZIP 을 풀 때 폴더를 벗어나지 못하게), 글자 방향을 뒤집는 문자(확장자 위장),
+     * 윈도우가 떼어 버리는 끝의 점·공백("a.exe.")을 없앰
+     */
+    private static String cleanName(String raw) {
+        String s = raw == null ? "" : raw;
+        s = s.substring(Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\')) + 1)
+                .replaceAll("[\\x00-\\x1f\\x7f\\x{200e}\\x{200f}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]", "")
+                .replaceAll("[<>:\"|?*]", "_")
+                .replaceAll("[. ]+$", "");
+        if (s.length() > 200) s = s.substring(s.length() - 200); // 확장자가 있는 뒤쪽을 남김
+        return s.isEmpty() ? "file" : s;
+    }
+
+    /** 흔한 형식은 앞부분을 보고 확장자와 맞는지 확인 (HTML 을 .pdf 로 속이는 것 등). 모르는 형식은 통과 */
+    private static boolean contentMatches(String ext, byte[] head) {
+        String h = new String(head, StandardCharsets.ISO_8859_1);
+        return switch (ext) {
+            case "pdf" -> h.contains("%PDF-");
+            case "png" -> h.startsWith("\u0089PNG");
+            case "jpg", "jpeg" -> h.startsWith("\u00ff\u00d8\u00ff");
+            case "gif" -> h.startsWith("GIF8");
+            case "zip", "docx", "xlsx", "pptx", "hwpx" -> h.startsWith("PK");
+            default -> true;
+        };
     }
 
     private FileMeta find(String id) {
