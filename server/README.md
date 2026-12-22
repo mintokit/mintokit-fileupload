@@ -10,6 +10,7 @@
 - API 규격
 - 화면 연결
 - 서버에서 꼭 할 것
+- 로그인이 없는 화면에서 쓰기
 - 테이블 예시
 - 실제로 쓰기 전에 바꿀 것
 
@@ -251,6 +252,77 @@ BLOCKED_EXT=exe,bat,sh,jsp,php node server.js        # Node
 - **세션 쿠키로 로그인하는 서버**: 업로드·삭제 API에 CSRF 방어를 켜 두세요. Spring Security면 `el.headers = { 'X-CSRF-TOKEN': 토큰 }`으로 보냅니다.
 - **업로드 횟수 제한**: 한 사람이 디스크를 채우지 못하게 사용자별 용량이나 횟수를 제한하세요.
 
+## 로그인이 없는 화면에서 쓰기
+
+비회원 문의·신청서처럼 로그인이 없는 화면에서도 쓸 수 있습니다. 화면(컴포넌트)은 그대로 두고 서버만 바꿉니다.
+로그인 대신 **"이 파일을 올린 그 브라우저인지"를 세션으로 확인**합니다. 세션은 로그인하지 않아도 만들어집니다.
+
+1. 첫 업로드는 누구나 할 수 있게 하고, 서버가 발급한 그룹ID를 세션에 적어 둡니다.
+2. 그다음 추가·목록·다운로드·삭제는 세션에 적힌 그룹만 통과시킵니다.
+
+### Spring
+
+`FileController.java`에서 두 곳을 바꿉니다.
+```java
+// ① checkAccess 를 이렇게 바꿈
+@Autowired private HttpSession session;   // jakarta.servlet.http.HttpSession
+
+private void checkAccess(String groupId) {
+    if (groupId == null) return;                                    // 첫 업로드는 누구나
+    if (session.getAttribute("fileGrp:" + groupId) != null) return; // 이 브라우저가 올린 그룹
+    throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+}
+
+// ② upload() 에서 그룹ID를 새로 만드는 줄
+if (gid.isEmpty()) {
+    gid = UUID.randomUUID().toString();
+    session.setAttribute("fileGrp:" + gid, true);
+}
+```
+
+### Node (Express)
+
+`npm install express-session` 후 `server.js`에서 세 곳을 바꿉니다.
+```js
+// ① const app = express(); 바로 아래
+app.use(require('express-session')({
+  secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false,
+  cookie: { httpOnly: true, sameSite: 'lax' }, // HTTPS 면 secure: true 추가
+}));
+
+// ② checkAccess 를 이렇게 바꿈
+function checkAccess(req, groupId) {
+  return groupId === null || !!req.session['fileGrp:' + groupId];
+}
+
+// ③ 업로드에서 const groupId = given || crypto.randomUUID(); 바로 아래
+req.session['fileGrp:' + groupId] = true;
+```
+세션 저장소는 기본값이 메모리라 시험용입니다. 운영에서는 Redis 같은 저장소를 연결하세요.
+
+### Python (FastAPI)
+
+방법은 같습니다. Starlette의 `SessionMiddleware`를 넣고, 각 API에서 `request: Request`를 받아 `check_access`에 넘긴 뒤 `request.session`으로 확인합니다.
+
+### 글을 저장한 뒤
+
+화면에 따라 누가 볼 수 있는지가 달라집니다.
+
+| 화면 | 업로드·삭제 | 목록·다운로드 |
+|---|---|---|
+| 비회원 문의·신청서 | 작성 중인 본인(세션)만. 접수되면 세션에서 그룹을 지워 막음 | 관리자만. 본인도 봐야 하면 접수번호와 비밀번호를 확인한 뒤 허용 |
+| 공지사항 같은 공개 글 | 관리자만 | 누구나. 단, 공개된 글의 파일만 |
+
+예제의 `checkAccess`는 보기와 수정을 구분하지 않습니다. 위처럼 둘의 권한이 다르면 보기용(목록·다운로드·ZIP)과 수정용(업로드·수정·순서·삭제)으로 나누세요.
+
+### 비로그인 업로드에 꼭 더할 것
+
+누구나 올릴 수 있어서 악용되기 쉽습니다. 아래는 예제에 들어 있지 않습니다(허용 확장자는 설정만 하면 됨).
+
+- IP별 업로드 횟수와 전체 용량 제한, 필요하면 캡차
+- **설정 → 3. 허용 확장자**로 받을 형식만 허용
+- 글을 저장하지 않고 남은 파일은 하루 뒤 배치로 삭제 (→ 테이블 예시)
+
 ## 테이블 예시
 
 파일 한 건이 한 행입니다. 같은 글의 파일은 `FILE_GRP_ID`(그룹아이디)가 같습니다. 컬럼명은 프로젝트 명명 규칙에 맞게 바꾸세요.
@@ -312,5 +384,5 @@ API 필드 이름을 컬럼에 맞추고 싶으면 서버를 고치지 말고 �
 ## 실제로 쓰기 전에 바꿀 것
 
 1. **파일 정보 저장**: 세 예제 모두 파일 정보를 메모리(`FILES`)에 둡니다. 서버를 재시작하면 목록이 사라지니 위 **테이블 예시**로 바꾸세요. 코드에 `TODO: DB`로 표시돼 있습니다.
-2. **권한 확인**: 위 5번. 넣은 뒤 시험 모드(`demo-no-auth` / `DEMO_NO_AUTH`)가 꺼져 있는지 확인하세요.
+2. **권한 확인**: 위 5번(로그인이 없으면 **로그인이 없는 화면에서 쓰기**). 넣은 뒤 시험 모드(`demo-no-auth` / `DEMO_NO_AUTH`)가 꺼져 있는지 확인하세요.
 3. **용량 제한**: 파일당 20MB로 코드에 들어 있습니다(`MAX_SIZE`). Spring은 `spring.servlet.multipart.max-file-size`도 같이 맞추세요.

@@ -880,6 +880,7 @@ window.addEventListener('beforeunload', (e) => { if (el.isDirty) e.preventDefaul
 ## 10. 알아둘 점
 
 - **서버 검사는 필수**: 확장자·용량·권한은 화면 제한과 별개로 서버에서 다시 확인해야 합니다 (→ `server/README.md`).
+- **로그인이 없는 화면**에서도 쓸 수 있습니다. 서버에서 세션으로 확인하는 방법은 `server/README.md`의 "로그인이 없는 화면에서 쓰기"에 있습니다.
 - **인증 토큰**: `el.headers`는 지금 화면과 같은 서버, 그리고 `action`·`presign-endpoint`·`download-url`·`download-zip-url`에 적은 서버로만 보냅니다. 파일별 `downloadUrl`이 다른 서버를 가리키면 토큰 없이 받습니다.
 - **파일명 정리**: 끝의 점·공백(`a.exe.`)과 글자 방향을 뒤집는 문자는 확장자를 속이는 데 쓰이므로 파일을 넣을 때 지웁니다.
 - **CDN으로 쓸 때**: `@main`이나 `@latest` 말고 버전을 고정하세요(`@0.1.0`). 업데이트가 예고 없이 화면에 반영되는 것을 막습니다.
