@@ -1,0 +1,28 @@
+{
+  "name": "@mintokit/file-upload",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "mintokit",
+  "description": "File upload web component (<file-upload>) for plain HTML, JSP, React and Vue. Grid and card layouts, progress, retry, cancel, preview, i18n.",
+  "keywords": ["file-upload", "upload", "attachment", "web-component", "custom-element", "drag-and-drop", "react", "vue", "jsp"],
+  "type": "module",
+  "main": "./src/file-upload.js",
+  "module": "./src/file-upload.js",
+  "types": "./src/file-upload.d.ts",
+  "jsdelivr": "./src/file-upload.js",
+  "unpkg": "./src/file-upload.js",
+  "exports": {
+    ".": { "types": "./src/file-upload.d.ts", "default": "./src/file-upload.js" },
+    "./react": { "types": "./src/react.d.ts", "default": "./src/react.js" },
+    "./vue": { "types": "./src/vue.d.ts", "default": "./src/vue.js" },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": true,
+  "files": ["src", "CHANGELOG.md"],
+  "peerDependencies": { "react": ">=18", "vue": ">=3.4" },
+  "peerDependenciesMeta": { "react": { "optional": true }, "vue": { "optional": true } },
+  "repository": { "type": "git", "url": "git+https://github.com/mintokit/mintokit-fileupload.git" },
+  "homepage": "https://github.com/mintokit/mintokit-fileupload#readme",
+  "bugs": "https://github.com/mintokit/mintokit-fileupload/issues",
+  "publishConfig": { "access": "public" }
+}

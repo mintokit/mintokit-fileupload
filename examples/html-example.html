@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>file-upload HTML 예제 — 게시글 수정 화면</title>
+  <!-- 스크립트 한 줄이면 <file-upload> 태그를 쓸 수 있습니다 -->
+  <script type="module" src="../src/file-upload.js"></script>
+</head>
+<body>
+  <form id="boardForm">
+    <input name="title" value="2026 하반기 견적 요청" />
+
+    <!--
+      variant="grid"      첨부파일 그리드형 (카드형은 생략하거나 variant="cards")
+      group-id            기존 그룹아이디(atchFileId). 새 글이면 비워두면 됨 → 첫 업로드 때 서버가 발급
+      exclude             막을 확장자 (서버에서도 반드시 한 번 더 막을 것)
+      height + resizable  전체 높이 고정, 사용자가 아래 손잡이를 끌어 조절 가능
+      preview-mode        hover(마우스 올리면 확대) | modal(누르면 팝업)
+      progress-modal      저장(upload) 중 진행률 팝업
+      required            validate()에서 1개 이상 필수 + 제목에 * 표시 (min-files="2" 로 최소 개수도 가능)
+    -->
+    <file-upload
+      id="attach"
+      variant="grid"
+      label="첨부파일"
+      name="file"
+      multiple
+      required
+      preview
+      preview-mode="modal"
+      group-id="ATCH_000123"
+      mode="multipart"
+      action="/api/files"
+      exclude=".exe,.bat,.cmd,.sh,.msi"
+      max-size="10485760"
+      max-total-size="52428800"
+      max-files="10"
+      height="320px"
+      resizable
+      progress-modal
+      progress-modal-text="첨부파일을 저장하고 있습니다"
+    ></file-upload>
+
+    <button type="submit">저장</button>
+  </form>
+
+  <script type="module">
+    const el = document.getElementById('attach');
+
+    // 서버 응답 필드명이 { fileSn, atchFileId } 라면 이렇게 매핑 ({ id, groupId } 그대로면 생략 가능)
+    el.responseIdMapper = (res) => ({ serverId: res.fileSn, groupId: res.atchFileId });
+
+    // 1) 화면 진입: 기존 첨부파일 불러오기 (보통 게시글 조회 API 응답에 같이 옴)
+    el.loadExisting([
+      { id: 'FILE_01', name: '견적서_v2.pdf', size: 203000 },
+      { id: 'FILE_02', name: '현장사진.png', size: 812000, url: '/api/files/FILE_02/preview' },
+    ]);
+
+    // 2) 저장: 새 파일 업로드 → 게시글 저장(그룹아이디 + 삭제할 파일아이디 함께)
+    document.getElementById('boardForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // 업로드 전 검사: 필수·최소 개수·전체 용량 등 (message 는 바로 보여줘도 되는 문장)
+      const before = el.validate();
+      if (!before.valid) return alert(before.message);
+
+      await el.upload(); // 신규 파일만 전송. progress-modal 이라 팝업이 자동으로 뜸
+
+      // 업로드 후 검사: 실패했거나 안 올라간 파일이 없는지
+      const after = el.validate({ uploaded: true });
+      if (!after.valid) return alert(after.message);
+
+      const body = {
+        title: e.target.title.value,
+        atchFileId: el.groupId, // 새 글이었다면 첫 업로드 때 서버가 발급한 값이 들어 있음
+        deleteFileIds: el.getRemovedExisting().map((f) => f.serverId),
+      };
+      const res = await fetch('/api/board/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        el.clearRemovedExisting();
+        alert('저장되었습니다.');
+      }
+    });
+
+    // 첨부파일을 바꾸고 저장 안 한 채 나가려 하면 확인
+    window.addEventListener('beforeunload', (e) => {
+      if (el.isDirty) e.preventDefault();
+    });
+
+    // 필요한 이벤트만 골라서 받으면 됨
+    el.addEventListener('validate-error', (e) => console.warn(e.detail.file.name, e.detail.reason));
+    el.addEventListener('group-id-change', (e) => console.log('새 그룹아이디', e.detail.groupId));
+    el.addEventListener('height-change', (e) => localStorage.setItem('attach-height', e.detail.height || ''));
+  </script>
+</body>
+</html>

@@ -1,0 +1,289 @@
+# 서버 예제 — 업로드 · 목록 · 다운로드 · ZIP · 삭제
+
+`<file-upload>`는 화면 쪽만 담당합니다. 서버는 아래 **7개 API**만 맞추면 언어와 상관없이 붙습니다.
+같은 규격으로 세 가지 구현을 넣어 두었습니다.
+
+**목차**
+
+- 구성과 실행
+- 설정 — 1. 파일 저장 위치 · 2. 업로드 금지 확장자
+- API 규격
+- 화면 연결
+- 서버에서 꼭 할 것
+- 테이블 예시
+- 실제로 쓰기 전에 바꿀 것
+
+## 구성과 실행
+
+| 폴더 | 스택 | 파일 |
+|---|---|---|
+| `java-spring/` | Spring Boot 3 (JSP 화면도 이 컨트롤러 그대로) | `FileController.java` |
+| `python-fastapi/` | FastAPI | `main.py` · `config.json` · `requirements.txt` |
+| `node-express/` | Express + multer + archiver | `server.js` · `config.json` · `package.json` |
+
+**Spring** — 프로젝트에 `FileController.java`를 복사하고 패키지명만 맞춥니다.
+
+**Python**
+```bash
+cd python-fastapi
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
+
+**Node**
+```bash
+cd node-express
+npm install
+node server.js
+```
+
+## 설정
+
+코드를 고치지 않고 설정 파일로 바꿉니다. 지정하지 않으면 기본값을 씁니다.
+
+### 1. 파일 저장 위치
+
+기본값: `./uploads` (서버를 실행한 위치 기준). 폴더가 없으면 서버가 시작할 때 만듭니다.
+웹 루트 밖(정적 파일로 바로 열리지 않는 곳)으로 잡으세요.
+
+#### 1-1. Spring
+
+`application.yml`
+```yaml
+app:
+  upload-dir: /data/uploads
+```
+
+`application.properties`
+```properties
+app.upload-dir=/data/uploads
+```
+
+운영/개발 경로를 나누려면 프로필별 파일에 따로 적습니다.
+```yaml
+# application-dev.yml
+app:
+  upload-dir: C:/dev/uploads
+---
+# application-prod.yml
+app:
+  upload-dir: /data/uploads
+```
+
+실행할 때 바로 덮어쓸 수도 있습니다.
+```bash
+java -jar app.jar --app.upload-dir=/data/uploads
+```
+
+#### 1-2. Python (FastAPI) · Node (Express)
+
+`config.json` (각 폴더의 `python-fastapi/config.json`, `node-express/config.json`)
+```json
+{
+  "uploadDir": "/data/uploads"
+}
+```
+
+환경변수로 덮어쓸 수도 있습니다. 적용 순서는 `환경변수 > config.json > 기본값`입니다.
+```bash
+UPLOAD_DIR=/data/uploads uvicorn main:app      # Python
+UPLOAD_DIR=/data/uploads node server.js        # Node
+```
+
+### 2. 업로드 금지 확장자
+
+기본값: 실행 파일·서버 스크립트 목록
+(`exe bat cmd com msi sh ps1 vbs js jar jsp jspx php asp aspx html htm svg`)
+
+콤마로 구분하고, 앞의 점(`.exe`)·대소문자·공백은 상관없습니다. 설정하면 기본값을 **대체**합니다(합치지 않음).
+
+#### 2-1. Spring
+
+`application.yml`
+```yaml
+app:
+  blocked-ext: exe,bat,sh,jsp,php
+```
+
+`application.properties`
+```properties
+app.blocked-ext=exe,bat,sh,jsp,php
+```
+
+실행할 때 바로 덮어쓸 수도 있습니다.
+```bash
+java -jar app.jar --app.blocked-ext=exe,bat,sh,jsp,php
+```
+
+#### 2-2. Python (FastAPI) · Node (Express)
+
+`config.json` — 문자열이나 배열 둘 다 됩니다.
+```json
+{
+  "blockedExt": "exe,bat,sh,jsp,php"
+}
+```
+```json
+{
+  "blockedExt": ["exe", "bat", "sh", "jsp", "php"]
+}
+```
+
+환경변수로 덮어쓸 수도 있습니다. 적용 순서는 `환경변수 > config.json > 기본값`입니다.
+```bash
+BLOCKED_EXT=exe,bat,sh,jsp,php uvicorn main:app      # Python
+BLOCKED_EXT=exe,bat,sh,jsp,php node server.js        # Node
+```
+
+### 참고
+
+- Python · Node의 설정 파일 경로를 바꾸려면 `CONFIG_FILE=/etc/myapp/config.json`처럼 지정합니다.
+- 화면 쪽 `exclude` 속성에도 같은 목록을 넣어 두면, 사용자는 올리기 전에 바로 안내를 받고 서버는 우회 시도까지 막습니다.
+
+## API 규격
+
+| 기능 | 메서드 · 주소 | 요청 | 응답 |
+|---|---|---|---|
+| 업로드 | `POST /api/files` | multipart: `file`(파일), `groupId`·`category`·`description`·`sortOrder`(선택) | `{ id, groupId, name, size, category, description, sortOrder, downloadUrl }` |
+| 목록 | `GET /api/files?groupId=…` | | 순서(`sortOrder`)대로 정렬된 배열 → 그대로 `loadExisting()` |
+| 문서종류·설명 수정 | `PATCH /api/files/{id}` | JSON: `{ category?, description? }` | 수정된 파일 정보 |
+| 순서 저장 | `PUT /api/files/order` | JSON: `{ ids: [13, 12, …] }` | `204` — 배열 순서대로 1, 2, 3 … |
+| 다운로드 | `GET /api/files/{id}/download` | | 파일 본문 (`Content-Disposition: attachment`) |
+| ZIP 다운로드 | `GET /api/files/zip?ids=1,2,3` | | ZIP 본문 (같은 이름은 `이름 (2).pdf`) |
+| 삭제 | `DELETE /api/files/{id}` | | `204` |
+
+- `groupId`가 없으면 서버가 새로 만들어 응답에 넣습니다. 컴포넌트는 그 값을 받아 다음 파일부터 같은 그룹으로 보냅니다.
+- 응답 필드 이름이 다르면(예: `fileSn`, `atchFileId`) 서버를 고치지 말고 화면에서 `responseIdMapper`로 맞추면 됩니다.
+- 오류는 `400`(빈 파일·용량 초과·금지 확장자), `404`(없는 파일)로 내려갑니다.
+- 로그인 만료는 `401`, 권한 없음은 `403`으로 내려 주세요. 화면이 `auth-error` 이벤트로 받아 재로그인 안내를 할 수 있습니다.
+- 문서종류는 50자, 설명은 200자까지 저장합니다(넘으면 자름).
+
+## 화면 연결
+
+```html
+<file-upload
+  variant="grid" multiple
+  action="/api/files"
+  download-url="/api/files/{id}/download"
+  download-zip-url="/api/files/zip"
+  exclude=".exe,.bat,.cmd,.sh,.js,.jsp,.php"
+></file-upload>
+
+<script type="module">
+  const el = document.querySelector('file-upload');
+  const groupId = 'G-123'; // 수정 화면이면 기존 그룹ID
+  el.groupId = groupId;
+  el.loadExisting(await (await fetch('/api/files?groupId=' + groupId)).json());
+
+  // 저장 버튼
+  await el.upload();                                   // ① 새 파일 → POST /api/files
+  const v = el.validate({ uploaded: true });           //    취소·실패한 파일이 있으면 멈춤
+  if (!v.valid) return alert(v.message);
+
+  await fetch('/board/save', {                         // ② 글 저장 — 파일 변경도 같은 요청에
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title, content,
+      fileGrpId: el.groupId,
+      deleteFileIds: el.getRemovedExisting().map((f) => f.serverId),
+      fileOrder: el.getOrder().map((o) => o.serverId),
+      changedMeta: el.getChangedMeta(),
+    }),
+  });
+  el.clearRemovedExisting();
+  el.clearChangedMeta();
+  el.clearOrderChanged();
+</script>
+```
+
+**글 저장 API (서버)** — 한 트랜잭션 안에서:
+1. 글 INSERT/UPDATE (`FILE_GRP_ID` 저장)
+2. `deleteFileIds` → `DEL_YN='Y'` (물리 파일은 바로 지우지 않음)
+3. `fileOrder` → `SORT_ORD` 1, 2, 3 …
+4. `changedMeta` → `CATEGORY_CD`, `FILE_DESC`
+
+파일 삭제를 업로드 뒤에 따로 부르지 않는 이유: 파일은 지워졌는데 글 저장이 실패하는 경우가 생기기 때문입니다. 같은 트랜잭션이면 글 저장이 실패할 때 삭제도 같이 취소됩니다.
+위 API 표의 `DELETE` · `PATCH` · `PUT order`는 글 저장과 상관없이 바로 처리해야 하는 화면에서 쓰는 개별 API입니다.
+
+토큰 인증(`Authorization` 헤더)을 쓰면 `el.headers = { Authorization: 'Bearer …' }`만 넣으면 됩니다.
+업로드와 다운로드 모두 이 헤더를 붙여 요청합니다. 세션 쿠키 방식이면 따로 할 일이 없습니다.
+
+## 서버에서 꼭 할 것
+
+화면의 `accept`·`exclude`·`max-size`는 사용 편의일 뿐이고, 요청을 직접 만들면 얼마든지 우회됩니다.
+예제 세 개는 1~4번을 이미 처리하고 있고, 5번은 비어 있어 직접 넣어야 합니다.
+
+| | 항목 | 예제 | 내용 |
+|---|---|---|---|
+| 1 | 확장자 차단 · 용량 제한 | 처리됨 | 실행 파일·서버 스크립트(`.exe .jsp .php .sh` 등)를 막고 파일당 용량을 제한. 확장자는 **설정 → 2**에서 변경 |
+| 2 | 저장 파일명은 UUID | 처리됨 | 사용자가 보낸 파일명은 표시용으로만 씀. 경로 조작(`../`) 차단 |
+| 3 | 웹 루트 밖에 저장 | 설정 | 업로드 폴더가 정적 파일로 바로 열리지 않게. **설정 → 1**에서 위치 지정 |
+| 4 | 다운로드는 `attachment` | 처리됨 | 브라우저가 HTML/SVG를 그 자리에서 실행하지 않게. 한글 파일명은 `filename*=UTF-8''…` |
+| 5 | **권한 확인** | **비어 있음** | 업로드·목록·다운로드·ZIP·삭제에서 "이 사용자가 이 그룹(게시글)에 접근할 수 있는지" 확인. 코드의 `checkAccess` / `check_access` 자리 |
+
+5번이 가장 흔한 사고입니다. 파일 ID만 바꿔서 남의 파일을 받거나 지울 수 있게 됩니다.
+
+## 테이블 예시
+
+파일 한 건이 한 행입니다. 같은 글의 파일은 `FILE_GRP_ID`(그룹아이디)가 같습니다. 컬럼명은 프로젝트 명명 규칙에 맞게 바꾸세요.
+
+| 컬럼 | 타입 | 필수 | 설명 | 컴포넌트 |
+|---|---|---|---|---|
+| `FILE_ID` | VARCHAR(36) | PK | 파일아이디 | `id` (`serverId`) |
+| `FILE_GRP_ID` | VARCHAR(36) | O | 그룹아이디 — 첫 업로드 때 서버가 발급 | `groupId` |
+| `ORIG_FILE_NM` | VARCHAR(255) | O | 사용자가 올린 파일명 (표시용) | `name` |
+| `STORED_FILE_NM` | VARCHAR(64) | O | 디스크 저장 이름 (UUID) | |
+| `FILE_PATH` | VARCHAR(500) | O | 저장 폴더 (기본 경로 아래 상대경로) | |
+| `FILE_EXT` | VARCHAR(20) | | 확장자 (소문자) | |
+| `CONTENT_TYPE` | VARCHAR(100) | | MIME 타입 | |
+| `FILE_SIZE` | BIGINT | O | 용량 (byte) | `size` |
+| `CATEGORY_CD` | VARCHAR(50) | | 문서종류 (코드를 쓰면 `A` 같은 코드값) | `category` |
+| `FILE_DESC` | VARCHAR(200) | | 설명 | `description` |
+| `SORT_ORD` | INT | O | 표시 순서 | ↑↓ 순서 |
+| `FILE_STS_CD` | VARCHAR(10) | O | `TEMP`(업로드만) / `DONE`(글 저장으로 확정) | |
+| `DEL_YN` | CHAR(1) | O | 삭제 여부 | 삭제 표시 → 저장 시 `Y` |
+| `DOWN_CNT` | INT | | 다운로드 횟수 | |
+| `REG_ID` · `REG_DT` · `UPD_ID` · `UPD_DT` | | | 등록·수정 정보 | |
+
+```sql
+CREATE TABLE ATCH_FILE (
+  FILE_ID         VARCHAR(36)  NOT NULL,
+  FILE_GRP_ID     VARCHAR(36)  NOT NULL,
+  ORIG_FILE_NM    VARCHAR(255) NOT NULL,
+  STORED_FILE_NM  VARCHAR(64)  NOT NULL,
+  FILE_PATH       VARCHAR(500) NOT NULL,
+  FILE_EXT        VARCHAR(20),
+  CONTENT_TYPE    VARCHAR(100),
+  FILE_SIZE       BIGINT       NOT NULL,
+  CATEGORY_CD     VARCHAR(50),
+  FILE_DESC       VARCHAR(200),
+  SORT_ORD        INT          NOT NULL DEFAULT 0,
+  FILE_STS_CD     VARCHAR(10)  NOT NULL DEFAULT 'TEMP',
+  DEL_YN          CHAR(1)      NOT NULL DEFAULT 'N',
+  DOWN_CNT        INT          NOT NULL DEFAULT 0,
+  REG_ID          VARCHAR(50)  NOT NULL,
+  REG_DT          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UPD_ID          VARCHAR(50),
+  UPD_DT          DATETIME,
+  PRIMARY KEY (FILE_ID)
+);
+CREATE INDEX IX_ATCH_FILE_01 ON ATCH_FILE (FILE_GRP_ID, DEL_YN, SORT_ORD);
+```
+
+Oracle이면 `VARCHAR` → `VARCHAR2`, `BIGINT`/`INT` → `NUMBER`, `DATETIME` → `DATE`, `CURRENT_TIMESTAMP` → `SYSDATE`.
+
+API 필드 이름을 컬럼에 맞추고 싶으면 서버를 고치지 말고 화면에서 `field-group-id="fileGrpId"`처럼 정하면 됩니다 (메인 README 4-4).
+
+| 시점 | 처리 |
+|---|---|
+| 파일 업로드 | INSERT, `FILE_STS_CD='TEMP'` |
+| 글 저장 (같은 트랜잭션) | 그룹의 `TEMP` → `DONE` · 삭제 표시 → `DEL_YN='Y'` · 바뀐 문서종류·설명 UPDATE · 화면 순서대로 `SORT_ORD` UPDATE |
+| 목록 | `WHERE FILE_GRP_ID=? AND DEL_YN='N' AND FILE_STS_CD='DONE' ORDER BY SORT_ORD` |
+| 배치 (매일) | 하루 지난 `TEMP` → 디스크 파일과 행 삭제 (글 저장 안 된 고아 파일 정리) |
+
+## 실제로 쓰기 전에 바꿀 것
+
+1. **파일 정보 저장**: 세 예제 모두 파일 정보를 메모리(`FILES`)에 둡니다. 서버를 재시작하면 목록이 사라지니 위 **테이블 예시**로 바꾸세요. 코드에 `TODO: DB`로 표시돼 있습니다.
+2. **권한 확인**: 위 5번.
+3. **용량 제한**: 파일당 20MB로 코드에 들어 있습니다(`MAX_SIZE`). Spring은 `spring.servlet.multipart.max-file-size`도 같이 맞추세요.

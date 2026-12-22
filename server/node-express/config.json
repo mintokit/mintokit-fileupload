@@ -1,0 +1,4 @@
+{
+  "uploadDir": "./uploads",
+  "blockedExt": "exe,bat,cmd,com,msi,sh,ps1,vbs,js,jar,jsp,jspx,php,asp,aspx,html,htm,svg"
+}
