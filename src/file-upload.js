@@ -978,21 +978,21 @@ const MESSAGES = {
     attach: 'ファイル添付', attachShort: '添付', addFile: 'ファイル追加', delete: '削除', deleteFiles: '削除', deleteAll: 'すべて削除', deleteAllShort: '全削除',
     undo: '削除を取り消す', retry: '再試行', cancelUpload: 'アップロードを中止', canceling: '中止しています…', close: '閉じる', prev: '前へ', next: '次へ',
     moveUp: '上へ', moveDown: '下へ', expand: '拡大表示', collapse: '元のサイズに戻す', resize: 'ドラッグで高さを調整（ダブルクリックで元に戻す）',
-    download: 'ダウンロード', downloadAll: 'すべてダウンロード', downloadSelected: '選択した{n}件をダウンロード', preview: 'プレビュー', previewFailed: 'プレビューを開けません。PDFファイルではないか、読み込めませんでした。',
+    download: 'ダウンロード', downloadAll: 'すべてダウンロード', downloadSelected: '選択した {n} 件をダウンロード', preview: 'プレビュー', previewFailed: 'プレビューを開けません。PDF ファイルではないか、読み込めませんでした。',
     select: '選択', selectAll: 'すべて選択', typeHere: '{label}を入力', status: '状態', fileName: 'ファイル名', fileSize: 'サイズ',
     sNew: '新規', sExisting: '既存', sQueued: '待機', sUploading: '{p}%', sDone: '完了', sFailed: '失敗', sDeleted: '削除',
-    count: 'ファイル {n}件', etc: ' など', required: '必須', requiredN: '{n}件以上必須', only: '{list}のみ', notList: '{list}は不可', perFile: '1ファイル{size}まで',
-    maxFiles: '最大{n}件', maxSize: '最大{size}', maxTotal: '合計{size}まで', allowed: '使用可: {list}', blocked: '使用不可: {list}',
-    saving: '保存中です', pleaseWait: 'ウィンドウを閉じずにお待ちください。', progress: '{done} / {total}件', folder: 'フォルダー', pastedName: '貼り付け画像',
-    folderError: 'フォルダー内のファイルを読み込めませんでした。ファイルを直接選択してください。', tooMany: 'アップロードできるのは最大{n}件です。',
-    emptyFile: '空のファイル（0バイト）はアップロードできません。', duplicate: 'すでに追加されているファイルです。', blockedType: 'アップロードできないファイル形式です。', notAllowedType: '許可されていないファイル形式です。',
-    tooBig: 'ファイルサイズが{size}を超えています。', tooBigTotal: '合計サイズが{size}を超えています。',
-    undoTooMany: '最大{n}件のため、元に戻せません。', undoTooBig: '合計サイズが{size}を超えるため、元に戻せません。',
-    vUploading: 'アップロード中です。完了後にもう一度お試しください。', vRequired: '{label}を1件以上登録してください。',
-    vMinFiles: '{label}を{n}件以上登録してください。（現在{count}件）', vMaxFiles: '{label}は最大{n}件まで登録できます。（現在{count}件）',
-    vMaxTotal: '合計サイズが{size}を超えています。（現在{now}）', vCategory: '{label}が選択されていないファイルが{n}件あります。',
-    vUploadError: 'アップロードに失敗したファイルが{n}件あります。削除するか、再試行してください。', vNotUploaded: 'まだアップロードされていないファイルが{n}件あります。',
-    timeout: 'サーバーから応答がないため中止しました。（{n}秒）', network: 'ネットワークエラーで失敗しました。', loginExpired: 'ログインの有効期限が切れました。もう一度ログインしてください。', noPermission: '権限がありません。',
+    count: 'ファイル {n} 件', etc: ' など', required: '必須', requiredN: '{n} 件以上必須', only: '{list} のみ', notList: '{list} は不可', perFile: '各 {size} まで',
+    maxFiles: '最大 {n} 件', maxSize: '最大 {size}', maxTotal: '合計 {size} まで', allowed: '使用可：{list}', blocked: '使用不可：{list}',
+    saving: '保存中です', pleaseWait: 'ウィンドウを閉じずにお待ちください。', progress: '{done} / {total} 件', folder: 'フォルダー', pastedName: '貼り付け画像',
+    folderError: 'フォルダー内のファイルを読み込めませんでした。ファイルを直接選択してください。', tooMany: 'アップロードできるのは最大 {n} 件です。',
+    emptyFile: '空のファイル（0 バイト）はアップロードできません。', duplicate: 'すでに追加されているファイルです。', blockedType: 'アップロードできないファイル形式です。', notAllowedType: '許可されていないファイル形式です。',
+    tooBig: 'ファイルサイズが {size} を超えています。', tooBigTotal: '合計サイズが {size} を超えています。',
+    undoTooMany: '最大 {n} 件のため、元に戻せません。', undoTooBig: '合計サイズが {size} を超えるため、元に戻せません。',
+    vUploading: 'アップロード中です。完了後にもう一度お試しください。', vRequired: '{label}を 1 件以上登録してください。',
+    vMinFiles: '{label}を {n} 件以上登録してください。（現在 {count} 件）', vMaxFiles: '{label}は最大 {n} 件まで登録できます。（現在 {count} 件）',
+    vMaxTotal: '合計サイズが {size} を超えています。（現在 {now}）', vCategory: '{label}が選択されていないファイルが {n} 件あります。',
+    vUploadError: 'アップロードに失敗したファイルが {n} 件あります。削除するか、再試行してください。', vNotUploaded: 'まだアップロードされていないファイルが {n} 件あります。',
+    timeout: 'サーバーから応答がないため中止しました。（{n} 秒）', network: 'ネットワークエラーで失敗しました。', loginExpired: 'ログインの有効期限が切れました。もう一度ログインしてください。', noPermission: '権限がありません。',
     badResponse: 'サーバーの応答が正しくありません。ログインの有効期限が切れた可能性があります。',
     uploadFailed: 'アップロード失敗 (status {status})', presignFailed: 'アップロード先の取得に失敗 (status {status})', downloadFailed: 'ダウンロード失敗 (status {status})',
   },
@@ -1332,10 +1332,15 @@ export class FileUploadElement extends BaseElement {
   // ---- 다국어 ----
   // locale 속성 → FileUploadElement.locale(전체 기본값) 순. "auto" 면 화면의 lang 속성을 따라감
   get locale() { return this.getAttribute('locale') || FileUploadElement.locale; }
-  _t(key, params) {
-    let code = this.locale;
-    if (code === 'auto') code = this.closest('[lang]')?.getAttribute('lang') || document.documentElement.lang || 'ko';
-    return translate(code, key, params);
+  get _lang() {
+    if (this.locale !== 'auto') return this.locale;
+    return this.closest('[lang]')?.getAttribute('lang') || document.documentElement.lang || 'ko';
+  }
+  _t(key, params) { return translate(this._lang, key, params); }
+  // 용량. 일본어는 숫자와 단위 사이를 띄운다: 20 MB
+  _size(bytes) {
+    const text = formatBytes(bytes);
+    return /^ja\b/i.test(this._lang) ? text.replace(/(?=[KMG]?B$)/, ' ') : text;
   }
   // HTML 안에 넣을 때 (addLocale 로 넣은 문구에 기호가 있어도 안전하게)
   _h(key, params) { return this._escape(this._t(key, params)); }
@@ -1496,7 +1501,7 @@ export class FileUploadElement extends BaseElement {
     const parts = [];
     if (this.acceptList.length) parts.push(this._t('allowed', { list: this.acceptList.join(', ') }));
     if (this.excludeList.length) parts.push(this._t('blocked', { list: this.excludeList.join(', ') }));
-    if (this.maxSize) parts.push(this._t('maxSize', { size: formatBytes(this.maxSize) }));
+    if (this.maxSize) parts.push(this._t('maxSize', { size: this._size(this.maxSize) }));
     if (this.maxFiles) parts.push(this._t('maxFiles', { n: this.maxFiles }));
     this.$sub.textContent = parts.join(' · ');
   }
@@ -1631,11 +1636,11 @@ export class FileUploadElement extends BaseElement {
         continue;
       }
       if (this.maxSize && file.size > this.maxSize) {
-        this._reject(file.name, 'tooBig', { size: formatBytes(this.maxSize) });
+        this._reject(file.name, 'tooBig', { size: this._size(this.maxSize) });
         continue;
       }
       if (this.maxTotalSize && runningTotal + file.size > this.maxTotalSize) {
-        this._reject(file.name, 'tooBigTotal', { size: formatBytes(this.maxTotalSize) });
+        this._reject(file.name, 'tooBigTotal', { size: this._size(this.maxTotalSize) });
         continue;
       }
 
@@ -1745,7 +1750,7 @@ export class FileUploadElement extends BaseElement {
       return;
     }
     if (this.maxTotalSize && this.totalSize + this._itemSize(item) > this.maxTotalSize) {
-      this._reject(this._itemName(item), 'undoTooBig', { size: formatBytes(this.maxTotalSize) });
+      this._reject(this._itemName(item), 'undoTooBig', { size: this._size(this.maxTotalSize) });
       this._renderRejected();
       return;
     }
@@ -2084,7 +2089,7 @@ export class FileUploadElement extends BaseElement {
     if (minFiles && count > 0 && count < minFiles) add('min-files', this._t('vMinFiles', { label, n: minFiles, count }));
     if (this.maxFiles && count > this.maxFiles) add('max-files', this._t('vMaxFiles', { label, n: this.maxFiles, count }));
     if (this.maxTotalSize && this.totalSize > this.maxTotalSize) {
-      add('max-total-size', this._t('vMaxTotal', { size: formatBytes(this.maxTotalSize), now: formatBytes(this.totalSize) }));
+      add('max-total-size', this._t('vMaxTotal', { size: this._size(this.maxTotalSize), now: this._size(this.totalSize) }));
     }
     if (this.hasAttribute('category-required') && this.categoryList.length) {
       const missing = this._activeFiles().filter((f) => !f.category).length;
@@ -2578,7 +2583,7 @@ export class FileUploadElement extends BaseElement {
             ${actionBtn}
             ${this._fileVisual(item, 'file-thumb', 'file-icon')}
             <div class="file-tile-name${dl ? ' dl-link' : ''}" ${dl ? `data-download="${item.id}"` : ''}>${this._escape(name)}</div>
-            <div class="file-tile-size">${formatBytes(this._itemSize(item))}</div>
+            <div class="file-tile-size">${this._size(this._itemSize(item))}</div>
             ${this.categoryList.length ? `<div class="file-tile-cat">${this._categoryField(item, 'tile-cat')}</div>` : ''}
             <div class="file-tile-meta">${this._statusBadge(item)}${this._retryBtn(item)}</div>
             ${item.status === 'uploading' ? `
@@ -2640,11 +2645,11 @@ export class FileUploadElement extends BaseElement {
   _renderFooter(limitsEl, summaryEl) {
     const count = this.totalRowSize;
     const totalSize = this.totalSize;
-    const maxPart = this.maxTotalSize ? ` / ${formatBytes(this.maxTotalSize)}` : '';
+    const maxPart = this.maxTotalSize ? ` / ${this._size(this.maxTotalSize)}` : '';
     const overLimit = !!(this.maxTotalSize && totalSize > this.maxTotalSize);
     summaryEl.classList.toggle('over-limit', overLimit);
     summaryEl.innerHTML =
-      `${this._escape(this._t('count', { n: count })).replace(String(count), '<b>$&</b>')}<span class="sep">·</span><span class="size"><b>${formatBytes(totalSize)}</b>${maxPart}</span>`;
+      `${this._escape(this._t('count', { n: count })).replace(String(count), '<b>$&</b>')}<span class="sep">·</span><span class="size"><b>${this._size(totalSize)}</b>${maxPart}</span>`;
 
     // 짧게 보여주고, 전체는 마우스를 올리면 보임
     const short = (list, n) => `${list.slice(0, n).join(', ')}${list.length > n ? this._t('etc') : ''}`;
@@ -2654,17 +2659,17 @@ export class FileUploadElement extends BaseElement {
     // 수정불가면 첨부 제한 안내는 의미가 없으니 비움
     const limits = this.readonly ? [] : [
       this.hasAttribute('required') && (minFiles > 1 ? this._t('requiredN', { n: minFiles }) : this._t('required')),
-      acc.length && this._t('only', { list: short(acc, 3) }),
-      this.maxSize && this._t('perFile', { size: formatBytes(this.maxSize) }),
+      acc.length && this._t('only', { list: short(acc, 3) }).replace('など のみ', 'などのみ'), // 일본어끼리는 띄우지 않는다
+      this.maxSize && this._t('perFile', { size: this._size(this.maxSize) }),
       this.maxFiles && this._t('maxFiles', { n: this.maxFiles }),
       ex.length && this._t('notList', { list: short(ex, 2) }),
     ].filter(Boolean);
     const fullLimits = [
       this.hasAttribute('required') && (minFiles > 1 ? this._t('requiredN', { n: minFiles }) : this._t('required')),
       acc.length && this._t('allowed', { list: acc.join(', ') }),
-      this.maxSize && this._t('perFile', { size: formatBytes(this.maxSize) }),
+      this.maxSize && this._t('perFile', { size: this._size(this.maxSize) }),
       this.maxFiles && this._t('maxFiles', { n: this.maxFiles }),
-      this.maxTotalSize && this._t('maxTotal', { size: formatBytes(this.maxTotalSize) }),
+      this.maxTotalSize && this._t('maxTotal', { size: this._size(this.maxTotalSize) }),
       ex.length && this._t('blocked', { list: ex.join(', ') }),
     ].filter(Boolean).join('\n');
     limitsEl.innerHTML = limits.length
@@ -2727,7 +2732,7 @@ export class FileUploadElement extends BaseElement {
             <td class="c-name"><div class="grid-filename">${this._fileVisual(item, 'grid-filename-thumb', 'grid-filename-icon')}<span class="grid-filename-text${dl ? ' dl-link' : ''}" ${dl ? `data-download="${item.id}" role="button" tabindex="0"` : ''} title="${this._escape(dl ? `${name} (${this._t('download')})` : name)}">${this._escape(name)}</span></div></td>
             <td class="c-cat">${hasCat ? this._categoryField(item, 'grid-cat') : ''}</td>
             <td class="c-desc">${hasDesc ? this._descField(item) : ''}</td>
-            <td class="c-size">${formatBytes(this._itemSize(item))}</td>
+            <td class="c-size">${this._size(this._itemSize(item))}</td>
           </tr>
         `;
       }).join('');
@@ -2995,7 +3000,7 @@ export class FileUploadElement extends BaseElement {
       } else img.src = it.previewUrl;
       box.querySelector('[data-fu-lb-name]').textContent = this._itemName(it);
       box.querySelector('[data-fu-lb-meta]').textContent =
-        `${formatBytes(this._itemSize(it))}${multi ? ` · ${idx + 1} / ${images.length}` : ''}`;
+        `${this._size(this._itemSize(it))}${multi ? ` · ${idx + 1} / ${images.length}` : ''}`;
     };
     const go = (d) => { idx = (idx + d + images.length) % images.length; show(); };
 
