@@ -9,5 +9,11 @@
     "archiver": "^7.0.1",
     "express": "^4.21.2",
     "multer": "^2.5.0"
+  },
+  "overrides": {
+    "glob": "^15.0.14",
+    "archiver-utils": {
+      "minimatch": "^11.0.8"
+    }
   }
 }

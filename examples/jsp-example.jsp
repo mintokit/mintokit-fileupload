@@ -108,7 +108,7 @@
         }),
       });
       if (res.ok) {
-        el.clearRemovedExisting();
+        el.markSaved();
         alert('저장되었습니다.');
       }
     });

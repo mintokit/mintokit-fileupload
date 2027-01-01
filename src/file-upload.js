@@ -51,7 +51,8 @@
  *   max-concurrent  동시에 올리는 파일 수 (기본 3). 나머지는 "대기"로 줄 섬
  *   no-duplicate  이름·용량이 같은 파일을 두 번 넣지 못하게 함
  *   field-sort-order  업로드 때 보내는 순서 필드 이름 (기본 sortOrder). form-order-name 은 form 전송 시 순서(파일 ID 콤마)
- *   upload-timeout  N초 동안 진행이 없으면 업로드 실패 처리
+ *   upload-timeout  보내는 중에 N초 동안 진행이 없으면 업로드 실패 처리
+ *   response-timeout  다 보낸 뒤 서버 응답을 기다리는 최대 시간(초). 없으면 계속 기다림
  *   form-name     <form> 안에서 일반 전송 시 그룹아이디를 이 이름으로 실음. form-delete-name 은 삭제 표시한 파일 ID(콤마)
  *   download-zip-url  여러 개를 한 번에 받을 ZIP 주소 템플릿. 선택한 ID가 ?ids=1,2,3 으로 붙음. 예: "/api/files/zip"
  *                 없으면 여러 개 선택 시 한 개씩 차례로 받음
@@ -66,7 +67,8 @@
  *   el.getFiles()        현재 파일 목록(FileItem[]) 반환
  *   el.addFiles(fileList) 프로그래밍 방식으로 파일 추가 (검증 통과분만 반영)
  *   el.removeFile(id)    특정 파일 제거
- *   el.clear()           전체 초기화
+ *   el.markSaved()       글 저장이 끝난 뒤 호출. 지금 화면을 "저장된 상태"로 만듦 (isDirty 가 false 가 됨)
+ *   el.clear()           전체 초기화 (그룹아이디까지). 같은 글을 다시 불러올 거면 clear({ keepGroupId: true })
  *   el.upload()          대기 중인 파일 업로드 시작 (auto-upload 꺼져 있을 때 수동 트리거)
  *   el.downloadFile(id)  파일 하나 다운로드 (아직 업로드 안 한 새 파일은 브라우저에 있는 원본을 그대로 저장)
  *   el.downloadSelected() 그리드에서 체크한 파일 다운로드 (체크가 없으면 전체)
@@ -334,6 +336,11 @@ const DEFAULT_STYLE = `
   .file-tile-size { margin-top: auto; padding-top: 2px; font-size: 11.5px; color: var(--fu-muted); font-variant-numeric: tabular-nums; }
   .file-tile-meta { margin-top: 8px; display: flex; justify-content: center; align-items: center; gap: 4px; }
   .file-tile-cat { margin-top: 6px; width: 100%; }
+  .file-tile-error {
+    margin-top: 6px; width: 100%; text-align: center; font-size: 11px; line-height: 1.35; color: var(--fu-error);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  }
+  .file-list.mini .file-tile-error { display: none; }
   .tile-cat { height: 24px; font-size: 11.5px; padding: 0 20px 0 7px; background-position: right 6px center; }
   .file-tile-cat .meta-text { text-align: center; font-size: 11.5px; }
   .file-list.dense .tile-cat, .file-list.mini .tile-cat { height: 22px; font-size: 11px; }
@@ -527,6 +534,9 @@ const DEFAULT_STYLE = `
 
   .grid-filename { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .grid-filename-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  /* 실패 사유 */
+  .row-error { margin-top: 2px; font-size: 11.5px; line-height: 1.35; color: var(--fu-error); overflow-wrap: anywhere; }
+  .grid-root.dense .row-error { display: none; } /* 좁으면 상태 칩에 마우스를 올려 확인 */
   .grid-filename-icon {
     flex: none; width: 24px; height: 24px; border-radius: 7px;
     display: flex; align-items: center; justify-content: center;
@@ -1062,6 +1072,21 @@ function matchAnyRule(file, rules) {
   });
 }
 
+// 서버가 4xx 로 알려 준 사유(JSON 의 message 또는 detail). 5xx 는 내부 오류 내용이 섞일 수 있어 보여 주지 않음
+function serverMessage(status, body) {
+  if (status < 400 || status >= 500) return '';
+  let data;
+  try { data = JSON.parse(body); } catch (_) { return ''; }
+  const text = [data?.message, data?.detail].find((m) => typeof m === 'string' && m.trim());
+  return text ? text.trim().slice(0, 200) : '';
+}
+
+// 20261222143000 (사용자 PC 시각)
+function timeStamp(d = new Date()) {
+  const two = (n) => String(n).padStart(2, '0');
+  return [d.getFullYear(), ...[d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()].map(two)].join('');
+}
+
 // Next.js·Nuxt 처럼 서버에서 먼저 import 하는 환경에는 HTMLElement 가 없으므로 빈 클래스로 대신함 (화면에서만 동작)
 const BaseElement = typeof HTMLElement === 'undefined' ? class {} : HTMLElement;
 
@@ -1072,7 +1097,7 @@ export class FileUploadElement extends BaseElement {
       'action', 'method', 'presign-endpoint', 'name', 'auto-upload',
       'variant', 'label', 'max-total-size', 'group-id', 'file-grp-id', 'progress-modal', 'progress-modal-text', 'height', 'preview-mode', 'required', 'min-files',
       'download-url', 'download-zip-url', 'readonly', 'editable',
-      'categories', 'category-keys', 'describe', 'category-required', 'upload-timeout', 'form-name', 'form-delete-name',
+      'categories', 'category-keys', 'describe', 'category-required', 'upload-timeout', 'response-timeout', 'form-name', 'form-delete-name',
       'category-label', 'describe-label', 'field-group-id', 'field-category', 'field-description',
       'max-concurrent', 'no-duplicate', 'field-sort-order', 'form-order-name', 'locale',
     ];
@@ -1464,7 +1489,9 @@ export class FileUploadElement extends BaseElement {
   get noDuplicate() { return this.hasAttribute('no-duplicate'); }
   /** 파일별 설명 입력칸 (그리드형) */
   get describe() { return this.hasAttribute('describe'); }
-  /** N초 동안 진행이 없으면 업로드 실패 처리. 없으면 무제한 */
+  /** 다 보낸 뒤 서버 응답을 기다리는 최대 시간(초). 없으면 무제한 */
+  get responseTimeout() { return this._px('response-timeout'); }
+  /** 보내는 중에 N초 동안 진행이 없으면 업로드 실패 처리. 없으면 무제한 */
   get uploadTimeout() { const v = Number(this.getAttribute('upload-timeout')); return Number.isFinite(v) && v > 0 ? v : null; }
 
   // 그룹아이디(atchFileId 등). 처음엔 group-id 속성 값을 쓰다가, 서버가 새로 발급하면
@@ -1582,7 +1609,7 @@ export class FileUploadElement extends BaseElement {
     const t = e.composedPath()[0];
     if (!focused && t && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName))) return;
     e.preventDefault();
-    const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+    const stamp = timeStamp();
     this.addFiles(files.map((f, i) => {
       // 캡처 이미지는 이름이 전부 image.png 라서 겹치지 않게 바꿈
       if (!/^image\.(png|jpe?g|gif|webp)$/i.test(f.name)) return f;
@@ -1603,9 +1630,9 @@ export class FileUploadElement extends BaseElement {
     let remainingSlots = this.maxFiles ? Math.max(0, this.maxFiles - this.totalRowSize) : Infinity;
     let runningTotal = this.totalSize;
 
-    if (!this.multiple) {
-      this._files.forEach((f) => f.file && f.previewUrl && URL.revokeObjectURL(f.previewUrl));
-      this._files = [];
+    // 1개 모드는 새 파일이 기존 것을 대신함. 아래 검사를 통과한 파일이 있을 때만 바꿈
+    const single = !this.multiple;
+    if (single) {
       remainingSlots = 1;
       runningTotal = 0;
     }
@@ -1614,7 +1641,7 @@ export class FileUploadElement extends BaseElement {
       const safeName = cleanName(raw.name) || 'file';
       const file = safeName === raw.name ? raw : new File([raw], safeName, { type: raw.type, lastModified: raw.lastModified });
       if (remainingSlots <= 0) {
-        this._reject(file.name, 'tooMany', { n: this.maxFiles });
+        this._reject(file.name, 'tooMany', { n: single ? 1 : this.maxFiles });
         continue;
       }
       if (file.size === 0) {
@@ -1622,7 +1649,7 @@ export class FileUploadElement extends BaseElement {
         continue;
       }
       // no-duplicate: 이름과 용량이 같은 파일이 이미 목록에 있으면(삭제 표시 제외) 막음
-      if (this.noDuplicate && this._files.some((f) => f.status !== 'removed'
+      if (this.noDuplicate && !single && this._files.some((f) => f.status !== 'removed'
         && this._itemName(f) === file.name && this._itemSize(f) === file.size)) {
         this._reject(file.name, 'duplicate');
         continue;
@@ -1643,6 +1670,9 @@ export class FileUploadElement extends BaseElement {
         this._reject(file.name, 'tooBigTotal', { size: this._size(this.maxTotalSize) });
         continue;
       }
+
+      // 서버에 있던 파일은 "삭제" 표시로 남겨 저장할 때 같이 지워지게 하고, 안 올린 파일은 바로 뺌
+      if (single) this._activeFiles().forEach((f) => this._takeOut(f));
 
       const item = {
         id: nextId(),
@@ -1711,31 +1741,34 @@ export class FileUploadElement extends BaseElement {
   }
 
   removeFile(id) {
-    const idx = this._files.findIndex((f) => f.id === id);
-    if (idx === -1) return;
-    const item = this._files[idx];
+    const item = this._files.find((f) => f.id === id);
+    if (!item || item.status === 'removed') return;
+    this._takeOut(item);
+    this._renderFileList();
+    this._emit('files-change', { files: this.getFiles() });
+  }
+
+  // 파일 하나를 목록에서 빼거나 "삭제" 표시함 (화면 갱신은 부르는 쪽에서)
+  _takeOut(item) {
+    const { id } = item;
     // 올리는 중이거나 줄 서 있던 파일이면 먼저 멈춤
     if (this._aborts.has(id) || this._queued.has(id)) this.cancelUpload(id);
+    this._selected.delete(id);
 
     // 서버에 이미 저장된 적 있는 파일(기존 로드분이든, 방금 업로드 성공한 것이든)은 바로 지우지 않고
     // "삭제" 상태로 표시만 해둔다 — 실제 삭제는 호스트가 저장 시점에 책임지고, 그 전엔 되돌릴 수 있게.
-    if (item.serverId) {
-      if (item.status === 'removed') return;
+    if (item.serverId != null && item.serverId !== '') {
+      item.prevStatus = item.status; // 되돌릴 때 쓸 원래 상태
       item.status = 'removed';
-      this._selected.delete(id);
       this._removedExisting.push(item);
       this._emit('remove-existing', {
         id: item.id, serverId: item.serverId, groupId: item.groupId, name: this._itemName(item),
       });
     } else {
       // 저장된 적 없는 새 파일은 바로 목록에서 치운다
-      this._files.splice(idx, 1);
+      this._files = this._files.filter((f) => f !== item);
       if (item.file && item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      this._selected.delete(id);
     }
-
-    this._renderFileList();
-    this._emit('files-change', { files: this.getFiles() });
   }
 
   /** "삭제" 표시된 기존 파일을 저장 전 상태로 되돌린다 (removeFile로 마킹한 것을 취소). */
@@ -1744,8 +1777,11 @@ export class FileUploadElement extends BaseElement {
     if (!item || item.status !== 'removed') return;
 
     // 삭제 표시 후 새 파일을 넣어서 자리가 찼으면 되돌릴 수 없음
-    if (this.maxFiles && this.totalRowSize >= this.maxFiles) {
-      this._reject(this._itemName(item), 'undoTooMany', { n: this.maxFiles });
+    const full = this.multiple
+      ? this.maxFiles && this.totalRowSize >= this.maxFiles
+      : this._activeFiles().some((f) => f.status !== 'existing'); // 1개 모드: 대신 넣은 새 파일이 있으면
+    if (full) {
+      this._reject(this._itemName(item), 'undoTooMany', { n: this.multiple ? this.maxFiles : 1 });
       this._renderRejected();
       return;
     }
@@ -1755,7 +1791,7 @@ export class FileUploadElement extends BaseElement {
       return;
     }
 
-    item.status = item.file ? 'success' : 'existing';
+    item.status = item.prevStatus || 'existing';
     this._removedExisting = this._removedExisting.filter((f) => f.id !== id);
     this._renderFileList();
     this._emit('restore-existing', {
@@ -1773,15 +1809,44 @@ export class FileUploadElement extends BaseElement {
     [...this._files].forEach((f) => this.removeFile(f.id));
   }
 
-  /** 완전 초기화 (예: 저장이 끝난 뒤 화면을 비울 때). 삭제 대상 목록에는 남기지 않음 */
-  clear() {
+  /**
+   * 글 저장이 끝난 뒤 호출: 지금 화면을 "저장된 상태"로 만듦.
+   * 올린 파일은 "기존"으로 바꾸고, 삭제 표시한 파일은 목록에서 빼고, 문서종류·설명·순서 변경 표시를 지움.
+   * 아직 안 올렸거나 실패한 파일은 그대로 둠
+   */
+  markSaved() {
+    this._dropRemoved();
+    this._files.forEach((f) => { if (f.status === 'success') f.status = 'existing'; });
+    this._metaChanged.clear();
+    this._orderChanged = false;
+    this._renderFileList();
+    this._emit('files-change', { files: this.getFiles() });
+  }
+
+  // "삭제" 표시한 파일을 목록에서 완전히 뺌
+  _dropRemoved() {
+    this._files = this._files.filter((f) => {
+      if (f.status !== 'removed') return true;
+      if (f.file && f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+      return false;
+    });
+    this._removedExisting = [];
+  }
+
+  /**
+   * 완전 초기화 (예: 저장이 끝난 뒤 다음 글을 쓰려고 화면을 비울 때). 삭제 대상 목록과 그룹아이디도 비움
+   * options.keepGroupId  true면 그룹아이디는 남김 (같은 글의 파일을 다시 불러올 때)
+   */
+  clear({ keepGroupId = false } = {}) {
     this.cancelAll(); // 올리던 게 있으면 먼저 멈춤
     this._files.forEach((f) => f.file && f.previewUrl && URL.revokeObjectURL(f.previewUrl));
     this._files = [];
+    this._removedExisting = [];
     this._rejected = [];
     this._selected.clear();
     this._metaChanged.clear();
     this._orderChanged = false;
+    if (!keepGroupId) this.groupId = null;
     this._renderFileList();
     this._renderRejected();
     this._emit('files-change', { files: [] });
@@ -1795,9 +1860,12 @@ export class FileUploadElement extends BaseElement {
     return this._removedExisting.map((f) => ({ ...f }));
   }
 
+  /** 서버에서 삭제를 끝낸 뒤 호출. 지운 파일은 되돌릴 수 없으므로 화면에서도 뺌 */
   clearRemovedExisting() {
-    this._removedExisting = [];
-    this._syncForm();
+    if (!this._removedExisting.length) return;
+    this._dropRemoved();
+    this._renderFileList();
+    this._emit('files-change', { files: this.getFiles() });
   }
 
   /** 업로드에 실패한 파일 하나만 다시 올림 (행·타일의 ↻ 버튼과 같음) */
@@ -2013,7 +2081,7 @@ export class FileUploadElement extends BaseElement {
       return;
     }
     const res = await fetch(url, { headers });
-    if (!res.ok) throw this._httpError(res.status, 'download');
+    if (!res.ok) throw this._httpError(res.status, 'download', await res.text().catch(() => ''));
     if (res.redirected && /text\/html/.test(res.headers.get('Content-Type') || '')) throw this._loginPageError('download');
     this._saveBlob(await res.blob(), cleanName(filenameFromDisposition(res.headers.get('Content-Disposition'))) || fallbackName);
   }
@@ -2074,11 +2142,13 @@ export class FileUploadElement extends BaseElement {
    *   options.required  최소 1개 필수        (기본: required 속성)
    *   options.minFiles  최소 개수            (기본: min-files 속성)
    *   options.uploaded  true면 아직 업로드 안 된 새 파일이 있어도 실패 — upload() 다음에 확인용
+   * 수정불가 화면에서는 사용자가 고칠 수 없으므로 속성으로 정한 제한(필수·개수·용량·문서종류)은 보지 않음
    * @returns {{ valid: boolean, message: string, errors: { code: string, message: string }[] }}
    */
   validate(options = {}) {
-    const required = options.required ?? this.hasAttribute('required');
-    const minFiles = options.minFiles ?? this._px('min-files');
+    const ro = this.readonly;
+    const required = options.required ?? (!ro && this.hasAttribute('required'));
+    const minFiles = options.minFiles ?? (ro ? null : this._px('min-files'));
     const count = this.totalRowSize;
     const errors = [];
     const add = (code, message) => errors.push({ code, message });
@@ -2087,11 +2157,11 @@ export class FileUploadElement extends BaseElement {
     if (this.isUploading) add('uploading', this._t('vUploading'));
     if (required && count === 0) add('required', this._t('vRequired', { label }));
     if (minFiles && count > 0 && count < minFiles) add('min-files', this._t('vMinFiles', { label, n: minFiles, count }));
-    if (this.maxFiles && count > this.maxFiles) add('max-files', this._t('vMaxFiles', { label, n: this.maxFiles, count }));
-    if (this.maxTotalSize && this.totalSize > this.maxTotalSize) {
+    if (!ro && this.maxFiles && count > this.maxFiles) add('max-files', this._t('vMaxFiles', { label, n: this.maxFiles, count }));
+    if (!ro && this.maxTotalSize && this.totalSize > this.maxTotalSize) {
       add('max-total-size', this._t('vMaxTotal', { size: this._size(this.maxTotalSize), now: this._size(this.totalSize) }));
     }
-    if (this.hasAttribute('category-required') && this.categoryList.length) {
+    if (!ro && this.hasAttribute('category-required') && this.categoryList.length) {
       const missing = this._activeFiles().filter((f) => !f.category).length;
       if (missing > 0) add('category-required', this._t('vCategory', { label: this.categoryLabel, n: missing }));
     }
@@ -2313,7 +2383,8 @@ export class FileUploadElement extends BaseElement {
     if (bar) bar.style.width = `${item.progress}%`;
   }
 
-  // upload-timeout: 정해진 시간 동안 "진행이 없으면" 실패 처리 (큰 파일이 천천히 올라가는 건 끊지 않음)
+  // upload-timeout: 보내는 중에 정해진 시간 동안 "진행이 없으면" 실패 처리 (큰 파일이 천천히 올라가는 건 끊지 않음)
+  // 다 보낸 뒤에는 서버가 저장하는 시간이므로 response-timeout 을 따로 씀. 여기서 끊으면 저장된 파일이 "실패"로 보여 두 번 올리게 됨
   // headers 만 보냄. el.headers(인증 토큰)는 우리 서버로 보낼 때만 부르는 쪽에서 넣어 줌 → S3 등 외부 저장소로 새지 않음
   _xhrUpload(url, method, body, headers, onProgress, signal) {
     return new Promise((resolve, reject) => {
@@ -2323,12 +2394,11 @@ export class FileUploadElement extends BaseElement {
       xhr.open(method || 'POST', url, true);
       Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
 
-      const limit = this.uploadTimeout;
       let timer = null;
       const done = () => clearTimeout(timer);
-      const arm = () => {
-        if (!limit) return;
+      const arm = (limit) => {
         clearTimeout(timer);
+        if (!limit) return;
         timer = setTimeout(() => {
           xhr.abort();
           reject(new Error(this._t('timeout', { n: limit })));
@@ -2336,9 +2406,10 @@ export class FileUploadElement extends BaseElement {
       };
 
       xhr.upload.onprogress = (e) => {
-        arm();
+        arm(this.uploadTimeout);
         if (e.lengthComputable) onProgress(e.loaded, e.total);
       };
+      xhr.upload.onload = () => arm(this.responseTimeout);
       xhr.onload = () => {
         done();
         if (xhr.status >= 200 && xhr.status < 300) {
@@ -2346,17 +2417,18 @@ export class FileUploadElement extends BaseElement {
           try { parsed = JSON.parse(xhr.responseText); } catch (_) { /* 텍스트 그대로 */ }
           resolve(parsed);
         } else {
-          reject(this._httpError(xhr.status, 'upload'));
+          reject(this._httpError(xhr.status, 'upload', xhr.responseText));
         }
       };
       xhr.onerror = () => { done(); reject(new Error(this._t('network'))); };
-      arm();
+      arm(this.uploadTimeout);
       xhr.send(body);
     });
   }
 
   // 401/403 은 "로그인 만료·권한 없음"으로 알려서 호스트가 재로그인 안내를 할 수 있게 함 (auth-error 이벤트)
-  _httpError(status, phase) {
+  // 그 밖의 4xx 는 서버가 보낸 사유(body)가 있으면 그대로 보여 줌
+  _httpError(status, phase, body = '') {
     if (status === 401 || status === 403) {
       // 여러 파일이 한꺼번에 실패해도 이벤트는 한 번만
       const now = Date.now();
@@ -2366,7 +2438,7 @@ export class FileUploadElement extends BaseElement {
       }
       return new Error(this._t(status === 401 ? 'loginExpired' : 'noPermission'));
     }
-    return new Error(this._t(`${phase}Failed`, { status }));
+    return new Error(serverMessage(status, body) || this._t(`${phase}Failed`, { status }));
   }
 
   // 업로드 요청에 같이 보낼 값: 그룹아이디 + 문서종류·설명(있을 때). 이름은 field-* 속성으로 바꿀 수 있음
@@ -2432,7 +2504,7 @@ export class FileUploadElement extends BaseElement {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onCancel);
     }
-    if (!presignRes.ok) throw this._httpError(presignRes.status, 'presign');
+    if (!presignRes.ok) throw this._httpError(presignRes.status, 'presign', await presignRes.text().catch(() => ''));
     const presign = this._checkResponse(await presignRes.text().then((s) => { try { return JSON.parse(s); } catch (_) { return s; } }), 'presign');
     const { url, method, headers: presignHeaders, fields } = presign || {};
     if (!url) throw new Error(this._t('badResponse'));
@@ -2559,7 +2631,7 @@ export class FileUploadElement extends BaseElement {
     if (hasFiles) this._renderFooter(this.$cardsLimits, this.$cardsSummary);
 
     const ro = this.readonly;
-    const canAddMore = !ro && this.multiple && (!this.maxFiles || this.totalRowSize < this.maxFiles);
+    const canAddMore = !ro && (this.multiple ? !this.maxFiles || this.totalRowSize < this.maxFiles : this.totalRowSize === 0);
     const addTile = hasFiles && canAddMore
       ? `<button class="add-tile" type="button" data-add-tile><span class="add-tile-icon">${ICONS.plus}</span>${this._h('addFile')}</button>`
       : '';
@@ -2586,6 +2658,7 @@ export class FileUploadElement extends BaseElement {
             <div class="file-tile-size">${this._size(this._itemSize(item))}</div>
             ${this.categoryList.length ? `<div class="file-tile-cat">${this._categoryField(item, 'tile-cat')}</div>` : ''}
             <div class="file-tile-meta">${this._statusBadge(item)}${this._retryBtn(item)}</div>
+            ${item.status === 'error' && item.error ? `<div class="file-tile-error">${this._escape(item.error)}</div>` : ''}
             ${item.status === 'uploading' ? `
               <div class="file-tile-progress">
                 <div class="file-tile-progress-fill uploading" data-css="width:${item.progress}%"></div>
@@ -2729,7 +2802,7 @@ export class FileUploadElement extends BaseElement {
             <td class="c-no">${idx + 1}</td>
             <td class="c-chk">${checkboxOrUndo}</td>
             <td class="c-status"><span class="status-cell">${this._statusBadge(item)}${this._retryBtn(item)}</span></td>
-            <td class="c-name"><div class="grid-filename">${this._fileVisual(item, 'grid-filename-thumb', 'grid-filename-icon')}<span class="grid-filename-text${dl ? ' dl-link' : ''}" ${dl ? `data-download="${item.id}" role="button" tabindex="0"` : ''} title="${this._escape(dl ? `${name} (${this._t('download')})` : name)}">${this._escape(name)}</span></div></td>
+            <td class="c-name"><div class="grid-filename">${this._fileVisual(item, 'grid-filename-thumb', 'grid-filename-icon')}<span class="grid-filename-text${dl ? ' dl-link' : ''}" ${dl ? `data-download="${item.id}" role="button" tabindex="0"` : ''} title="${this._escape(dl ? `${name} (${this._t('download')})` : name)}">${this._escape(name)}</span></div>${item.status === 'error' && item.error ? `<div class="row-error">${this._escape(item.error)}</div>` : ''}</td>
             <td class="c-cat">${hasCat ? this._categoryField(item, 'grid-cat') : ''}</td>
             <td class="c-desc">${hasDesc ? this._descField(item) : ''}</td>
             <td class="c-size">${this._size(this._itemSize(item))}</td>
@@ -2784,7 +2857,7 @@ export class FileUploadElement extends BaseElement {
       case 'existing': return `<span class="status-pill existing">${this._h('sExisting')}</span>`;
       case 'uploading': return `<span class="status-pill uploading">${this._h('sUploading', { p: item.progress })}</span>`;
       case 'success': return `<span class="status-pill success">${this._h('sDone')}</span>`;
-      case 'error': return `<span class="status-pill error">${this._h('sFailed')}</span>`;
+      case 'error': return `<span class="status-pill error" title="${this._escape(item.error || '')}">${this._h('sFailed')}</span>`;
       case 'removed': return `<span class="status-pill removed">${this._h('sDeleted')}</span>`;
       default: return '';
     }
@@ -3120,7 +3193,7 @@ const BOOL_PROPS = {
 const VALUE_PROPS = {
   accept: 'accept', maxSize: 'max-size', maxFiles: 'max-files', mode: 'mode', variant: 'variant', label: 'label',
   maxTotalSize: 'max-total-size', progressModalText: 'progress-modal-text', height: 'height', previewMode: 'preview-mode',
-  locale: 'locale', categoryLabel: 'category-label', describeLabel: 'describe-label', maxConcurrent: 'max-concurrent', uploadTimeout: 'upload-timeout',
+  locale: 'locale', categoryLabel: 'category-label', describeLabel: 'describe-label', maxConcurrent: 'max-concurrent', uploadTimeout: 'upload-timeout', responseTimeout: 'response-timeout',
 };
 // 다시 그린 뒤 포커스를 되돌릴 요소들
 const FOCUS_ATTRS = ['data-row-check', 'data-desc', 'data-cat', 'data-undo', 'data-remove', 'data-retry', 'data-cancel', 'data-download', 'data-preview-id'];

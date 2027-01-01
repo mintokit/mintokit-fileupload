@@ -38,7 +38,7 @@ export default function BoardEditPage({ board }) {
           deleteFileIds: attachRef.current.getRemovedExisting().map((f) => f.serverId),
         }),
       });
-      if (res.ok) attachRef.current.clearRemovedExisting();
+      if (res.ok) attachRef.current.markSaved();
     } finally {
       setSaving(false);
     }

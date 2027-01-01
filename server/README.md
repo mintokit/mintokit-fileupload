@@ -175,6 +175,7 @@ BLOCKED_EXT=exe,bat,sh,jsp,php node server.js        # Node
 - 응답 필드 이름이 다르면(예: `fileSn`, `atchFileId`) 서버를 고치지 말고 화면에서 `responseIdMapper`로 맞추면 됩니다.
 - ZIP과 순서 저장은 한 번에 100개까지입니다. 같은 ID를 여러 번 보내면 한 번만 처리합니다.
 - 오류는 `400`(빈 파일·용량 초과·금지 확장자·내용과 확장자가 다름·개수 초과), `404`(없는 파일)로 내려갑니다.
+- 사유를 JSON의 `message`(또는 `detail`)에 넣으면 화면에 그대로 나옵니다. **Spring Boot는 기본값이 사유를 빼고 보내므로** `server.error.include-message: always`를 켜야 합니다. 이 설정은 다른 API의 예외 문구도 내보내니, 부담되면 `@ExceptionHandler(ResponseStatusException.class)`로 이 컨트롤러만 처리하세요.
 - 로그인 만료는 `401`, 권한 없음은 `403`으로 내려 주세요. 화면이 `auth-error` 이벤트로 받아 재로그인 안내를 할 수 있습니다.
 - 문서종류는 50자, 설명은 200자까지 저장합니다(넘으면 자름).
 
@@ -200,7 +201,7 @@ BLOCKED_EXT=exe,bat,sh,jsp,php node server.js        # Node
   const v = el.validate({ uploaded: true });           //    취소·실패한 파일이 있으면 멈춤
   if (!v.valid) return alert(v.message);
 
-  await fetch('/board/save', {                         // ② 글 저장 — 파일 변경도 같은 요청에
+  const res = await fetch('/board/save', {             // ② 글 저장 — 파일 변경도 같은 요청에
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -211,9 +212,7 @@ BLOCKED_EXT=exe,bat,sh,jsp,php node server.js        # Node
       changedMeta: el.getChangedMeta(),
     }),
   });
-  el.clearRemovedExisting();
-  el.clearChangedMeta();
-  el.clearOrderChanged();
+  if (res.ok) el.markSaved();                          // ③ 저장된 상태로 바꿈
 </script>
 ```
 

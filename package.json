@@ -1,6 +1,6 @@
 {
   "name": "@mintokit/file-upload",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "author": "mintokit",
   "description": "File upload web component (<file-upload>) for plain HTML, JSP, React and Vue. Grid and card layouts, progress, retry, cancel, preview, i18n.",
@@ -17,10 +17,18 @@
     "./vue": { "types": "./src/vue.d.ts", "default": "./src/vue.js" },
     "./package.json": "./package.json"
   },
+  "scripts": { "test": "node --test \"test/*.test.js\"" },
   "sideEffects": true,
   "files": ["src", "CHANGELOG.md"],
   "peerDependencies": { "react": ">=18", "vue": ">=3.4" },
   "peerDependenciesMeta": { "react": { "optional": true }, "vue": { "optional": true } },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vue": "^3.5.49"
+  },
   "repository": { "type": "git", "url": "git+https://github.com/mintokit/mintokit-fileupload.git" },
   "homepage": "https://github.com/mintokit/mintokit-fileupload#readme",
   "bugs": "https://github.com/mintokit/mintokit-fileupload/issues",

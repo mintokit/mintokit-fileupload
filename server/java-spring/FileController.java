@@ -49,6 +49,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  * application.yml
  *   spring.servlet.multipart.max-file-size: 20MB
  *   spring.servlet.multipart.max-request-size: 20MB
+ *   server.error.include-message: always # 거부 사유("빈 파일입니다." 등)를 화면에 보여 주려면
  *   app.upload-dir: /data/uploads        # 웹 루트 밖
  *   app.allowed-ext: pdf,hwp,xlsx,png    # 이것만 허용 (권장). 비우면 금지 목록만 적용
  *   app.demo-no-auth: true               # 권한 확인 없이 시험해 볼 때만. 운영에서는 절대 켜지 말 것

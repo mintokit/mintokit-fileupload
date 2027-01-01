@@ -22,6 +22,15 @@
 import { h, ref, onMounted, watch } from 'vue';
 import './file-upload.js';
 
+// 값을 넣었다가 빼면(예: 로그아웃해서 headers 를 비움) 컴포넌트에서도 지움. 한 번도 안 준 값은 건드리지 않음
+const PROP_KEYS = ['headers', 'uploader', 'presignRequestBuilder', 'responseIdMapper', 'downloader'];
+function applyProps(el, props, given) {
+  PROP_KEYS.forEach((key) => {
+    if (props[key]) { el[key] = props[key]; given.add(key); }
+    else if (given.delete(key)) el[key] = key === 'headers' ? {} : null;
+  });
+}
+
 export const FileUpload = {
   name: 'FileUpload',
   props: {
@@ -65,7 +74,8 @@ export const FileUpload = {
     fieldGroupId: { type: String, default: null }, // 서버 필드 이름 (기본 groupId)
     fieldCategory: { type: String, default: null }, // 서버 필드 이름 (기본 category)
     fieldDescription: { type: String, default: null }, // 서버 필드 이름 (기본 description)
-    uploadTimeout: { type: Number, default: null }, // N초 동안 진행 없으면 실패
+    uploadTimeout: { type: Number, default: null }, // 보내는 중에 N초 동안 진행 없으면 실패
+    responseTimeout: { type: Number, default: null }, // 다 보낸 뒤 서버 응답을 N초까지 기다림
     maxConcurrent: { type: Number, default: null }, // 동시에 올리는 파일 수 (기본 3)
     noDuplicate: { type: Boolean, default: false }, // 같은 파일(이름+용량) 두 번 넣기 막기
     fieldSortOrder: { type: String, default: null }, // 업로드 때 보내는 순서 필드 이름 (기본 sortOrder)
@@ -104,15 +114,8 @@ export const FileUpload = {
   setup(props, { emit, expose }) {
     const elRef = ref(null);
 
-    const syncProps = () => {
-      const el = elRef.value;
-      if (!el) return;
-      if (props.headers) el.headers = props.headers;
-      if (props.uploader) el.uploader = props.uploader;
-      if (props.presignRequestBuilder) el.presignRequestBuilder = props.presignRequestBuilder;
-      if (props.responseIdMapper) el.responseIdMapper = props.responseIdMapper;
-      if (props.downloader) el.downloader = props.downloader;
-    };
+    const given = new Set(); // 지금까지 프로퍼티로 넘긴 것
+    const syncProps = () => { if (elRef.value) applyProps(elRef.value, props, given); };
     // 그룹아이디는 prop 이 바뀔 때만 넘김. 다른 prop 때문에 다시 넘기면 방금 발급된 값을 예전 값으로 덮어씀
     const syncGroupId = () => {
       const el = elRef.value;
@@ -127,8 +130,9 @@ export const FileUpload = {
 
     // 템플릿/부모에서 쓸 수 있는 명령형 메서드 노출
     expose({
-      upload: () => elRef.value?.upload(),
-      clear: () => elRef.value?.clear(),
+      upload: (options) => elRef.value?.upload(options),
+      clear: (options) => elRef.value?.clear(options),
+      markSaved: () => elRef.value?.markSaved(),
       addFiles: (files) => elRef.value?.addFiles(files),
       removeFile: (id) => elRef.value?.removeFile(id),
       restoreFile: (id) => elRef.value?.restoreFile(id),
@@ -205,6 +209,7 @@ export const FileUpload = {
       'field-description': props.fieldDescription,
       'field-sort-order': props.fieldSortOrder,
       'upload-timeout': props.uploadTimeout,
+      'response-timeout': props.responseTimeout,
       'max-concurrent': props.maxConcurrent,
       'no-duplicate': flag(props.noDuplicate),
       'form-name': props.formName,

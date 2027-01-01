@@ -101,7 +101,10 @@ export type FileUploadEventMap = { [K in keyof FileUploadEventDetails]: CustomEv
 /** 래퍼(ref)에서도 똑같이 쓰는 메서드 */
 export interface FileUploadMethods {
   upload(options?: UploadOptions): Promise<UploadResult>;
-  clear(): void;
+  /** 글 저장이 끝난 뒤 호출. 지금 화면을 "저장된 상태"로 만듦 */
+  markSaved(): void;
+  /** 전체 초기화. 그룹아이디도 비움 (keepGroupId: true 면 남김) */
+  clear(options?: { keepGroupId?: boolean }): void;
   addFiles(files: Iterable<File> | ArrayLike<File> | null): void;
   removeFile(id: string): void;
   restoreFile(id: string): void;
@@ -140,6 +143,7 @@ export class FileUploadElement extends HTMLElement {
   maxTotalSize: number | null;
   maxConcurrent: number;
   uploadTimeout: number | null;
+  responseTimeout: number | null;
   noDuplicate: boolean;
   progressModal: boolean;
   progressModalText: string;

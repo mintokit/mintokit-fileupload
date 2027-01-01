@@ -3,6 +3,15 @@
 import { createElement, useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import './file-upload.js';
 
+// 값을 넣었다가 빼면(예: 로그아웃해서 headers 를 비움) 컴포넌트에서도 지움. 한 번도 안 준 값은 건드리지 않음
+const PROP_KEYS = ['headers', 'uploader', 'presignRequestBuilder', 'responseIdMapper', 'downloader'];
+function applyProps(el, props, given) {
+  PROP_KEYS.forEach((key) => {
+    if (props[key]) { el[key] = props[key]; given.add(key); }
+    else if (given.delete(key)) el[key] = key === 'headers' ? {} : null;
+  });
+}
+
 /**
  * <file-upload> 웹 컴포넌트의 React 래퍼.
  *
@@ -82,7 +91,8 @@ export const FileUpload = forwardRef(function FileUpload(
     fieldGroupId, // 서버 필드 이름 (기본 groupId)
     fieldCategory, // 서버 필드 이름 (기본 category)
     fieldDescription, // 서버 필드 이름 (기본 description)
-    uploadTimeout, // N초 동안 진행 없으면 실패
+    uploadTimeout, // 보내는 중에 N초 동안 진행 없으면 실패
+    responseTimeout, // 다 보낸 뒤 서버 응답을 N초까지 기다림
     maxConcurrent, // 동시에 올리는 파일 수 (기본 3)
     noDuplicate, // 같은 파일(이름+용량) 두 번 넣기 막기
     fieldSortOrder, // 업로드 때 보내는 순서 필드 이름 (기본 sortOrder)
@@ -120,11 +130,13 @@ export const FileUpload = forwardRef(function FileUpload(
   ref,
 ) {
   const elRef = useRef(null);
+  const givenRef = useRef(null); // 지금까지 프로퍼티로 넘긴 것
 
   // 명령형 메서드를 그대로 노출
   useImperativeHandle(ref, () => ({
-    upload: () => elRef.current?.upload(),
-    clear: () => elRef.current?.clear(),
+    upload: (options) => elRef.current?.upload(options),
+    clear: (options) => elRef.current?.clear(options),
+    markSaved: () => elRef.current?.markSaved(),
     addFiles: (files) => elRef.current?.addFiles(files),
     removeFile: (id) => elRef.current?.removeFile(id),
     restoreFile: (id) => elRef.current?.restoreFile(id),
@@ -162,11 +174,8 @@ export const FileUpload = forwardRef(function FileUpload(
   useEffect(() => {
     const el = elRef.current;
     if (!el) return;
-    if (headers) el.headers = headers;
-    if (uploader) el.uploader = uploader;
-    if (presignRequestBuilder) el.presignRequestBuilder = presignRequestBuilder;
-    if (responseIdMapper) el.responseIdMapper = responseIdMapper;
-    if (downloader) el.downloader = downloader;
+    givenRef.current ??= new Set();
+    applyProps(el, { headers, uploader, presignRequestBuilder, responseIdMapper, downloader }, givenRef.current);
     if (className !== undefined) el.className = className;
   }, [headers, uploader, presignRequestBuilder, responseIdMapper, downloader, className]);
 
@@ -251,6 +260,7 @@ export const FileUpload = forwardRef(function FileUpload(
     'field-category': fieldCategory,
     'field-description': fieldDescription,
     'upload-timeout': uploadTimeout,
+    'response-timeout': responseTimeout,
     'max-concurrent': maxConcurrent,
     'no-duplicate': noDuplicate ? '' : undefined,
     'field-sort-order': fieldSortOrder,

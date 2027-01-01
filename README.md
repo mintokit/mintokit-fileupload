@@ -506,7 +506,9 @@ const docKinds = [{ code: 'A', name: '계약서' }, { code: 'B', name: '견적�
 ```
 
 - **다시 올리기**: 실패한 파일은 상태 칩 옆에 ↻ 버튼이 생깁니다. 누르면 그 파일만 다시 올립니다(`el.retryFile(id)`). 저장 버튼에서 `upload()`를 다시 불러도 실패한 파일을 다시 시도합니다.
-- **시간 제한**: `upload-timeout="60"`이면 **60초 동안 진행이 없을 때** 실패 처리합니다. 큰 파일이 천천히 올라가는 중에는 끊지 않습니다. 없으면 무제한입니다.
+- **실패 사유**: 서버가 `4xx`로 답하면서 JSON에 `message`(또는 `detail`)를 넣으면 그 문구를 파일 아래에 그대로 보여 줍니다. 좁은 화면에서는 상태 칩에 마우스를 올리면 나옵니다. `5xx`는 내부 오류 내용이 섞일 수 있어 보여 주지 않습니다.
+- **시간 제한**: `upload-timeout="60"`이면 **보내는 중에 60초 동안 진행이 없을 때** 실패 처리합니다. 큰 파일이 천천히 올라가는 중에는 끊지 않습니다. 없으면 무제한입니다.
+- **서버 응답 제한**: 다 보낸 뒤 서버가 저장하는 시간은 `upload-timeout`에 넣지 않습니다. 이것도 제한하려면 `response-timeout="300"`을 따로 주세요. 너무 짧으면 서버에는 저장됐는데 "실패"로 보여 파일이 두 번 올라갈 수 있습니다.
 - **로그인 만료**: 서버가 `401`/`403`을 주면 파일은 "로그인이 만료되었습니다" / "권한이 없습니다"로 실패하고, `auth-error` 이벤트가 **한 번만** 옵니다(여러 파일이 동시에 실패해도). 다운로드도 같습니다.
   ```js
   el.addEventListener('auth-error', (e) => {
@@ -601,7 +603,7 @@ async function save() {
   if (!v2.valid) return alert(v2.message);
 
   // ③ 글 저장 — 파일 삭제·순서·문서종류 변경을 같은 요청에 담아 서버가 한 트랜잭션으로 처리
-  await fetch('/board/save', {
+  const res = await fetch('/board/save', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -612,11 +614,10 @@ async function save() {
       changedMeta: el.getChangedMeta(),                                 // 문서종류·설명 바뀐 것
     }),
   });
+  if (!res.ok) return alert('저장하지 못했습니다.');
 
-  // ④ 저장이 끝나면 표시 초기화
-  el.clearRemovedExisting();
-  el.clearChangedMeta();
-  el.clearOrderChanged();
+  // ④ 저장이 성공하면 "저장된 상태"로 바꿈 (실패했으면 부르지 말 것)
+  el.markSaved();
 }
 ```
 
@@ -631,7 +632,9 @@ async function save() {
 
 - 지우거나 되돌릴 때마다 `remove-existing` / `restore-existing` 이벤트가 옵니다.
 - 서버 예제의 `DELETE /api/files/{id}` · `PATCH` · `PUT order`는 글 저장과 상관없이 **바로** 처리해야 하는 화면(예: 첨부파일 관리 화면)에서 쓰는 개별 API입니다.
-- `clear()`는 삭제 표시 없이 화면을 완전히 비웁니다. 저장이 끝난 뒤 화면을 초기화할 때만 쓰세요.
+- `markSaved()`를 부르면 올린 파일은 "기존"으로 바뀌고, 삭제 표시한 파일은 목록에서 빠지고, `isDirty`가 `false`가 됩니다. 저장 후 같은 화면에 머물 때 꼭 부르세요.
+- `clear()`는 화면을 완전히 비웁니다. 삭제 목록과 **그룹아이디도 비우므로** 바로 다음 글을 쓸 수 있습니다. 같은 글의 파일을 다시 불러올 때는 `clear({ keepGroupId: true })`를 쓰세요.
+- `multiple`이 없으면(1개 모드) 새 파일을 넣을 때 기존 파일에 자동으로 "삭제" 표시가 붙고 `getRemovedExisting()`에 들어갑니다. 제한에 걸린 파일을 넣으면 기존 파일은 그대로 있습니다.
 
 ---
 
@@ -677,6 +680,8 @@ await el.upload();
 const v2 = el.validate({ uploaded: true });  // 올린 후: 안 올라간 파일·실패 파일이 없는지
 if (!v2.valid) return alert(v2.message);
 ```
+
+수정불가 화면에서는 사용자가 고칠 수 없으므로 필수·개수·용량·문서종류를 검사하지 않습니다.
 
 결과: `{ valid, message, errors: [{ code, message }] }` — `message`는 첫 번째 사유라 바로 `alert` 해도 됩니다.
 
@@ -738,7 +743,7 @@ window.addEventListener('beforeunload', (e) => { if (el.isDirty) e.preventDefaul
     if (!v2.valid) return alert(v2.message);
 
     const [contract, evidence] = all;
-    await fetch('/api/board/save', {
+    const res = await fetch('/api/board/save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -748,7 +753,7 @@ window.addEventListener('beforeunload', (e) => { if (el.isDirty) e.preventDefaul
         evidenceDeleteFileIds: evidence.getRemovedExisting().map((f) => f.serverId),
       }),
     });
-    all.forEach((el) => el.clearRemovedExisting());
+    if (res.ok) all.forEach((el) => el.markSaved());
   }
 </script>
 ```
@@ -791,7 +796,8 @@ window.addEventListener('beforeunload', (e) => { if (el.isDirty) e.preventDefaul
 | | `group-id` · `file-grp-id` | 그룹아이디 (둘 다 같은 뜻, → 4-3) | — |
 | | `progress-modal` | 업로드 중 진행률 팝업 | 꺼짐 |
 | | `progress-modal-text` | 팝업 제목 | `저장 중입니다` |
-| | `upload-timeout` | N초 동안 진행이 없으면 실패 | 무제한 |
+| | `upload-timeout` | 보내는 중에 N초 동안 진행이 없으면 실패 | 무제한 |
+| | `response-timeout` | 다 보낸 뒤 서버 응답을 기다리는 최대 시간(초) | 무제한 |
 | | `max-concurrent` | 동시에 올리는 파일 수 | `3` |
 | | `field-sort-order` | 업로드 때 보내는 순서 필드 이름 | `sortOrder` |
 | 제한 | `no-duplicate` | 같은 파일(이름+용량) 두 번 넣기 막기 | 꺼짐 |
@@ -866,8 +872,9 @@ window.addEventListener('beforeunload', (e) => { if (el.isDirty) e.preventDefaul
 | `deleteSelected()` | 그리드에서 체크한 것 지우기 |
 | `deleteAll()` | 전체 지우기 (규칙은 `removeFile`과 같음) |
 | `getRemovedExisting()` | "삭제" 표시한 서버 파일 목록 → 저장 때 서버에서 삭제 |
-| `clearRemovedExisting()` | 위 목록 비우기 (삭제 처리 후) |
-| `clear()` | 화면 완전 초기화 (삭제 표시 남기지 않음) |
+| `markSaved()` | 글 저장이 끝난 뒤 "저장된 상태"로 바꾸기 (→ 5-2) |
+| `clearRemovedExisting()` | 위 목록 비우기 (삭제 처리 후). 화면에서도 빠짐 |
+| `clear(options?)` | 화면 완전 초기화. 그룹아이디도 비움 (`{ keepGroupId: true }`면 남김) |
 | `downloadFile(id)` | 파일 하나 다운로드 |
 | `downloadSelected()` | 체크한 것(없으면 전체) 다운로드 |
 | `getDownloadUrl(id)` | 다운로드 주소 |
@@ -883,8 +890,8 @@ window.addEventListener('beforeunload', (e) => { if (el.isDirty) e.preventDefaul
 - **로그인이 없는 화면**에서도 쓸 수 있습니다. 서버에서 세션으로 확인하는 방법은 `server/README.md`의 "로그인이 없는 화면에서 쓰기"에 있습니다.
 - **인증 토큰**: `el.headers`는 지금 화면과 같은 서버, 그리고 `action`·`presign-endpoint`·`download-url`·`download-zip-url`에 적은 서버로만 보냅니다. 파일별 `downloadUrl`이 다른 서버를 가리키면 토큰 없이 받습니다.
 - **파일명 정리**: 끝의 점·공백(`a.exe.`)과 글자 방향을 뒤집는 문자는 확장자를 속이는 데 쓰이므로 파일을 넣을 때 지웁니다.
-- **CDN으로 쓸 때**: `@main`이나 `@latest` 말고 버전을 고정하세요(`@0.1.0`). 업데이트가 예고 없이 화면에 반영되는 것을 막습니다.
-- **자동 테스트는 없습니다**: 실제 서버에 붙이기 전에 업로드·다운로드·삭제를 한 번씩 직접 해 보세요.
+- **CDN으로 쓸 때**: `@main`이나 `@latest` 말고 버전을 고정하세요(`@0.1.1`). 업데이트가 예고 없이 화면에 반영되는 것을 막습니다.
+- **자동 테스트**: `npm install` 후 `npm test`로 돌립니다(크롬이나 엣지 필요). 컴포넌트와 래퍼를 확인하며, 실제 서버에 붙이기 전에는 업로드·다운로드·삭제를 한 번씩 직접 해 보세요.
 - **분할 업로드(chunk)는 없습니다**: 아주 큰 파일이 필요하면 `el.uploader`에 직접 구현하세요.
 - **폴더 끌어다 놓기**는 크롬·엣지·사파리·파이어폭스 최신 버전에서 됩니다. 폴더 선택 창(버튼으로 폴더 고르기)은 없습니다.
 - **로그인 만료**: 서버가 401 대신 로그인 페이지(HTML)를 돌려줘도 실패로 처리하고 `auth-error`를 보냅니다.

@@ -20,6 +20,7 @@ export interface FileUploadOptions {
   autoUpload?: boolean;
   maxConcurrent?: number;
   uploadTimeout?: number;
+  responseTimeout?: number;
   disabled?: boolean;
   editable?: boolean;
   readonly?: boolean;

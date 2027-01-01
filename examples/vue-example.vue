@@ -79,7 +79,7 @@ async function save() {
         deleteFileIds: attachRef.value.getRemovedExisting().map((f) => f.serverId),
       }),
     });
-    if (res.ok) attachRef.value.clearRemovedExisting();
+    if (res.ok) attachRef.value.markSaved();
   } finally {
     saving.value = false;
   }
