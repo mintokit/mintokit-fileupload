@@ -17,7 +17,7 @@
     "./vue": { "types": "./src/vue.d.ts", "default": "./src/vue.js" },
     "./package.json": "./package.json"
   },
-  "scripts": { "test": "node --test \"test/*.test.js\"" },
+  "scripts": { "test": "node --test \"test/*.test.js\"", "prepublishOnly": "npm test" },
   "sideEffects": true,
   "files": ["src", "CHANGELOG.md"],
   "peerDependencies": { "react": ">=18", "vue": ">=3.4" },

@@ -1,0 +1,31 @@
+# 버전 태그를 올리면 테스트한 뒤 npm 에 등록함
+#   1. CHANGELOG.md 에 바뀐 내용을 적고 커밋
+#   2. npm version patch        (0.1.0 → 0.1.1. 기능 추가는 minor)
+#   3. git push --follow-tags
+# 비밀 토큰은 쓰지 않음. 패키지를 처음 한 번 직접 등록한 뒤 아래로 이 파일을 믿게 해 두어야 함 (한 번만)
+#   npm trust github @mintokit/file-upload --repo mintokit/mintokit-fileupload --file release.yml --allow-publish
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm 이 이 저장소의 작업인지 확인하는 데 씀
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: 태그와 package.json 버전이 같은지 확인
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm install -g npm@11 # 11.5.1 이상이어야 함
+      - run: npm publish --ignore-scripts # 테스트는 위에서 끝남
